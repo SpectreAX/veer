@@ -24,7 +24,7 @@
 | 停靠 Agent 面板 | PASS（较宽） | 2 次 × 8 次切换，每次卡顿合计 84–368 ms。此前 106–301 ms，优化前 317–392 ms |
 | 当前节点易辨认 | PASS | 帧截图：勾号、着色卡片、组标题“→ 节点”，收起后仍可见。辅助功能树：卡片 `AXSelected`，标签为“节点, delay … ms”，组菜单为“Node used by “组””，值为当前节点 |
 | 测速结果持续更新 | PASS | 每轮使用不同的值，网格与地图每轮均更新，见上 |
-| VoiceOver：组标题 | 风险，待验 | 外部辅助功能客户端（只读）：组标题的角色为 `AXButton`（“button”），没有 `AXHeading` 角色或子角色。`.isHeader` 在 macOS 的 Button 上没有体现，所以“标题”转子很可能列不出组。需真实 VoiceOver 确认 |
+| VoiceOver：组标题 | 已修，实际朗读待验 | 验收时组标题是 `AXButton`，没有 `AXHeading`：macOS 上按钮和容器都会丢掉 `.isHeader`，只有纯文字能成为标题。2026-11-29 修复（`GroupSection.title`）：按钮背后放一段不可见的组名文字作为标题，前面垫一个隐藏的箭头，使标题框落在可见组名上；按钮不变。复测（同一外部辅助功能客户端，`results/fix-ax5/`、`fix-ax7/`）：每组先是 `AXHeading`“组名”，紧接 `AXButton`“收起“组名””；全部收起后 12 组标题都在。实际 VoiceOver“标题”转子待验 |
 | VoiceOver：当前节点 | 待验（API 已通过） | 见“当前节点易辨认”。实际朗读未听 |
 | Tab 到达滚动后才出现的组 | 待验 | 惰性列表：位于顶部时树中只有第一组的标题，滚到约 8000 pt 只有 Netflix，全部收起后 12 组都在（有 `AXScrollToVisible`）。后台测试窗口不能成为关键窗口（`keyWindow=false`），Tab 无法注入；不激活窗口就无法测，按规则不激活 |
 | 空格打开节点菜单 | 待验 | 原因同上。组菜单提供 `AXShowMenu`、`AXPress`（VoiceOver 的 VO-空格可用） |
