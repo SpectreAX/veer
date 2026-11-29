@@ -2,6 +2,59 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 1.1.0 之后两项修复的验收（2026-11-29，Claude）
+
+对象：订阅节点连接（PR #42）和代理页大量节点性能（PR #43–#45）。被测构建为 `main` `3cd9bfd` 加归档 `macos/dist/builds/2026-11-27-proxies-grid-rows/`，后者由 `5ba3ed1` 构建，此后只改了交接记录。版本 1.1.0（10），可执行文件 `4b411154…10d6`，与 `build.sha256` 和 `dist/Veer.app` 一致，深度严格签名校验通过。内核：`vendor/mihomo -v` 和归档内的 `Resources/bin/mihomo -v` 均为 v1.19.34（go1.27.4）。证据：`.codex/local/acceptance-20261129/`。
+
+**结论：** 隔离环境中未复现以下任一问题：节点连不上、测速无有效结果、速度异常、大列表卡顿。真实订阅仍为 Pending User Acceptance，需用户按下方清单实测。
+
+**版本号冲突：** GitHub 上 1.1.0 的 DMG（摘要 `449f3f5a…2a3a`，与本地 `dist/Veer-1.1.0.dmg` 相同）同样标为 1.1.0（10），但带的是 Mihomo v1.19.29，可执行文件也不同（`50afa205…1d33`）。因此补丁版本必须提升版本号和构建号。本轮未打标签、未发布。
+
+| 项目 | 结果 | 数据与证据 |
+| --- | --- | --- |
+| `verify.sh` | PASS | 格式、lint、构建通过，705 项测试全部通过（42/155/382/126），`verify.log` |
+| 合成订阅导入 | PASS | 本机 HTTP 提供 5 份合成样例，经 Veer 自己的 `SubscriptionFetcher`（直连）和 `ConfigImporter`：Base64 链接、明文链接各 12 个节点（跳过 1 个未知协议，去掉 2 个信息节点、1 个重复）；YAML 节点列表 4 个；Base64 包装的完整 YAML 识别为 `mihomoYAML`。`subscription/harness.out` |
+| 内核校验 | PASS | `RuntimeConfig.build` 后用 `MihomoValidator`（v1.19.34，`geodata: nil`）校验，有效样例 4/4 通过，每份 88–95 ms。故意写入字符串布尔值的完整 YAML 被拒，并给出 `'udp' expected type 'bool'`：完整配置按原样保留，这是预期行为 |
+| 样例测速与流量 | PASS | 每份样例各起一个隔离客户端内核（端口 28890/28891，无 TUN、未开系统代理），服务端为本机 Mihomo 的入站监听。每个节点经 Veer 的 `MihomoController.testDelay` 测 3 次，再通过混合端口下载 64 MB。SS、VMess TCP/WS、VLESS-TLS、Trojan、Hysteria2、TUIC、SOCKS5、HTTP、AnyTLS 共 10 种协议均 1–3 ms，传输 1.0–2.5 GB/s；QUIC 类（Hy2、TUIC）为 214–236 MB/s，受本机 CPU 限制，并非异常。无人监听的节点和仅作转换的 httpupgrade 节点均返回明确的失败结果。转换字段已核对：`+` 保留，httpupgrade 转为 `ws` 加 `v2ray-http-upgrade`，`obfs=none` 不写入 |
+| 打开代理页 | PASS | 3 次，冷启动 127–137 ms，热启动 84–117 ms（9 次），此前为 99–114 ms |
+| 全部展开 / 全部收起 | PASS | 3 次 × 3 轮：全部展开 47–107 ms（此前 84–101），全部收起 50–113 ms（此前 98–130）。从 2552、5584、8563 pt 处收起，9/9 次回到第一组 |
+| 测速中滚动 | PASS | 2 次 × 3 轮，滚轮持续上下滚动时结果以 120 个/秒到达：每轮 343–346 帧 / 5.8 s（约 59 fps），1–5 次卡顿，合计 37–111 ms。可见节点 100% 显示本轮新值（200/200、244/244、256/256）；结束后 2400/2400 个成员同步 |
+| 地图测速 | PASS | 10 轮（全量 3 次 × 2 轮，单项 2 次 × 3 轮）：每轮 315–334 帧 / 5.85–5.88 s（54–57 fps），CPU 11–14%。此前 316–339 帧，即“约 60 fps”的同一区间。每轮地区卡片均更新 |
+| 网格与地图切换 | PASS | 2 次 × 4 轮：到地图 68–124 ms，回网格 62–101 ms |
+| 停靠 Agent 面板 | PASS（较宽） | 2 次 × 8 次切换，每次卡顿合计 84–368 ms。此前 106–301 ms，优化前 317–392 ms |
+| 当前节点易辨认 | PASS | 帧截图：勾号、着色卡片、组标题“→ 节点”，收起后仍可见。辅助功能树：卡片 `AXSelected`，标签为“节点, delay … ms”，组菜单为“Node used by “组””，值为当前节点 |
+| 测速结果持续更新 | PASS | 每轮使用不同的值，网格与地图每轮均更新，见上 |
+| VoiceOver：组标题 | 风险，待验 | 外部辅助功能客户端（只读）：组标题的角色为 `AXButton`（“button”），没有 `AXHeading` 角色或子角色。`.isHeader` 在 macOS 的 Button 上没有体现，所以“标题”转子很可能列不出组。需真实 VoiceOver 确认 |
+| VoiceOver：当前节点 | 待验（API 已通过） | 见“当前节点易辨认”。实际朗读未听 |
+| Tab 到达滚动后才出现的组 | 待验 | 惰性列表：位于顶部时树中只有第一组的标题，滚到约 8000 pt 只有 Netflix，全部收起后 12 组都在（有 `AXScrollToVisible`）。后台测试窗口不能成为关键窗口（`keyWindow=false`），Tab 无法注入；不激活窗口就无法测，按规则不激活 |
+| 空格打开节点菜单 | 待验 | 原因同上。组菜单提供 `AXShowMenu`、`AXPress`（VoiceOver 的 VO-空格可用） |
+
+探针：`.build/probe/acceptance/`，在原探针基础上增加测速中滚动、网格↔地图、每轮不同的测速值、收起后的落点、静帧和外部辅助功能读取；样例与上一轮相同（12 组 × 200 成员，654 个名称），macOS 27.3，1080 × 720，深色，60 Hz。约 27 次启动中有 4 次崩溃：都是 Swift 主执行器检查里的 `EXC_BAD_ACCESS`，栈顶为探针代码（`FrameClock.tick` 两次、注入的 `onAppear` 一次），以及注入合成按键时 SwiftUI 的 `NSViewResponder`（一次）。不能归因于正式代码，原因 NOT VERIFIED。崩溃报告在 `proxies-probe/results/crashes/`。
+
+NOT VERIFIED：真实订阅（见下方清单）、实际 VoiceOver 朗读、全键盘控制、macOS 14 VM、真实网络速度。
+
+**用户实测清单（链接和凭据只留在本机，回报时只写协议、失败阶段、错误信息、耗时）：**
+
+1. 原问题订阅：
+   - 确认装的是 `macos/dist/Veer.app`，`Contents/Resources/bin/mihomo -v` 为 v1.19.34。
+   - 系统代理保持关闭，更新或重新导入订阅，记下导入提示。
+   - 启动内核。
+   - 对主策略组测速，按协议记录有延迟、超时、失败的数量。
+   - 每种协议挑 2–3 个节点：打开系统代理，访问国内和国外各一个网站，跑一次测速网站，再关闭系统代理。
+2. 大订阅：
+   - 打开代理页。
+   - “全部测速”时滚动整页。
+   - 从中部“全部收起”，应回到第一组，再“全部展开”。
+   - 确认当前节点是否好找，包括收起后。
+   - 测速时切到地图。
+   - 停靠和取消停靠 Agent。
+3. 无障碍：
+   - 开启全键盘控制，Tab 越过第一屏，在组的节点菜单上按空格。
+   - 开启 VoiceOver，看转子的“标题”里能否看到各组。
+   - 听当前节点是否读出已选中。
+
+补丁版本：隔离验收已就绪，但真实订阅未测，且需先提升版本号和构建号，所以暂不发布。
+
 ## 代理页节点多时严重卡顿（2026-11-27，Claude）
 
 来自 `DevMD/ForAgent.md` 的第 1 项，按 Codex 只读审查的五阶段计划。状态：Implemented，Pending User Acceptance。证据：`.codex/local/proxies-perf-20261127/`（README 有方法与前后对照）。

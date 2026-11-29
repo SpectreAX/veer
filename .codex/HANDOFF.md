@@ -1,5 +1,77 @@
 # Veer macOS handoff
 
+## Acceptance of the two post-1.1.0 fixes (2026-11-29, Claude)
+
+Scope: subscription-node connectivity (PR #42) and Proxies page performance with many nodes (PRs #43–#45). This was a docs-only change, and nothing was released. Evidence: `.codex/local/acceptance-20261129/` (`verify.log`, `subscription/`, `proxies-probe/`). PLAN has the same table in Chinese, plus the user's checklist.
+
+**Build under test**
+- `main` at `3cd9bfd`, plus the archive `macos/dist/builds/2026-11-27-proxies-grid-rows/Veer.app`. The archive was built from `5ba3ed1`; `3cd9bfd` only adds a handoff line.
+- Version 1.1.0 (10). Executable `4b411154…10d6`, which matches `build.sha256` and `dist/Veer.app`. Deep strict codesign passed.
+- Mihomo: `vendor/mihomo -v` and the archive's `Resources/bin/mihomo -v` both report v1.19.34 (go1.27.4). Both bundled binaries have sha256 `a10c14d7…`.
+
+**Version clash:** the GitHub 1.1.0 DMG also says 1.1.0 (10). Its digest `449f3f5a…2a3a` equals the local `dist/Veer-1.1.0.dmg`, and mounting it read-only shows a different build: Mihomo v1.19.29 and executable `50afa205…1d33`. A patch release therefore needs a new version and build number.
+
+**Still present?** In isolation, none of these reproduced: nodes that won't connect, speed tests with no valid result, abnormal speed, or lag on large lists. The real subscription is unverified, so its status stays Pending User Acceptance.
+
+**Isolated results (all run this session)**
+- `bash .claude/scripts/verify.sh` PASS: 705 tests (42/155/382/126).
+- **Subscription, outside the test suite.** The harness is `subscription/SubAccept-main.swift`: an executable target in a throwaway package copy, using VeerCore and VeerProxy sources identical to `main`. It serves 5 synthetic samples over `http://127.0.0.1:28080` and runs each through Veer's code:
+  - **Import (`SubscriptionFetcher` direct, `ConfigImporter.normalize`):** PASS.
+    - Base64 links and plain links: 12 nodes each, with 1 unknown scheme skipped, 2 info nodes removed and 1 duplicate dropped.
+    - YAML node list: 4 nodes, with yes/'no'/on/off turned into booleans.
+    - Base64-wrapped full YAML: detected as `mihomoYAML`.
+  - **Core check (`RuntimeConfig.build` + `MihomoValidator`, v1.19.34, `geodata: nil`):** PASS. All 4 valid samples passed, 88–95 ms each.
+    - A full YAML with string booleans fails with "'udp' expected type 'bool'". That is expected: full configs pass through unchanged, and the bool repair applies to node lists only.
+  - **Speed test and traffic:** PASS.
+    - Setup: one isolated client core per sample, on 28890/28891, with no TUN and no system proxy, set to global mode for the transfer step. The server is a localhost Mihomo with inbound listeners (`subscription/server-config.yaml`, throwaway self-signed RSA cert, not kept).
+    - Each node: `MihomoController.testDelay` ×3, then a 64 MB download through the mixed port with the node selected.
+    - SS, VMess TCP/WS, VLESS+TLS, Trojan, Hysteria2, TUIC, SOCKS5, HTTP and AnyTLS: 1–3 ms each, 1.0–2.5 GB/s. Hy2 and TUIC run 214–236 MB/s, which is QUIC on loopback and CPU-bound.
+    - The dead node and the httpupgrade conversion-only node return a clear failure.
+    - Converted fields checked: `+` kept, httpupgrade → `ws` + `v2ray-http-upgrade` with `ed` → fast-open, no obfs for `obfs=none`, no `tun` key.
+- **Large lists.** Same sample as before (12 groups × 200 members over 654 names), macOS 27.3, 1080×720, dark, 60 Hz.
+  - Probe: `macos/.build/probe/acceptance/`, the earlier probe plus scroll-during-stream, grid↔map, per-round varied results, the Collapse all landing offset, stills, and a read-only external AX client.
+  - Open: cold 127–137 ms, warm 84–117 ms (9 samples; before 99–114).
+  - Expand all: 47–107 ms (9; before 84–101). Collapse all: 50–113 ms (9; before 98–130).
+  - Collapse all from 2552, 5584 and 8563 pt lands on the first group in 9/9 (`scrollTop` −28; the top of the page is −52, so the first header sits just under the toolbar).
+  - Scrolling while 120 results/s arrive: 343–346 frames per 5.8 s (≈59 fps), 1–5 hitches (37–111 ms) per round, 6 rounds. The visible cells held that round's values 100% of the time (200/200, 244/244, 256/256), and all 2,400 members were synced at the end.
+  - Grid streaming without scrolling: 3 hitches per round (68–151 ms), and 44/44 visible cells updated in each of 6 rounds.
+  - Map during a speed test: 315–334 frames per 5.85–5.88 s (54–57 fps), CPU 11–14 %, 10 rounds. Before: 316–339 frames, the same "about 60 fps" range. Region cards updated every round.
+  - Grid → map 68–124 ms; map → grid 62–101 ms (8 each).
+  - Agent panel dock toggle: hitch time 84–368 ms per toggle (16 toggles; before 106–301, and 317–392 before PR #43). A little wider than last time.
+  - Single group 19–73 ms. Node switch: grid 50–68 ms, map 67–96 ms.
+  - Current node: the stills show the checkmark, the tinted tile and "→ node" in the header, also when collapsed. The AX tile has `AXSelected` and the label "name, delay N ms"; the header menu reads "Node used by “group”" with the node as its value.
+- **Keyboard and AX.** Checked at API level with an external AX client that only reads.
+  - **Group titles: Risk.** They are `AXButton` with role description "button", and no `AXHeading` role or subrole. The `.isHeader` trait doesn't surface on a macOS Button, so the VoiceOver Headings rotor probably won't list groups, which contradicts the PR #44 claim. 待验 with real VoiceOver. If it is confirmed, a fix would put the trait on a non-button element, or wrap the header as an accessibility element with heading semantics.
+  - **Lazy list:** at the top, only the first group's title is in the AX tree. At about 8,000 pt only Netflix's title is there. With everything collapsed, all 12 are present, with `AXScrollToVisible`.
+  - **Tab and Space:** 待验. A never-activated background window can't become key (`keyWindow=false`), and an app-domain `AppleKeyboardUIMode` doesn't enable FKA (`fka=false`). Testing needs an active window, which the rules don't allow. The header menu exposes `AXShowMenu`/`AXPress`.
+- **Probe crashes:** 4 in about 27 launches, all `EXC_BAD_ACCESS` in Swift's main-executor check.
+  - Top frames: probe code (`FrameClock.tick` ×2, the injected tile `onAppear` ×1) and SwiftUI's `NSViewResponder` under synthetic key events (×1).
+  - They can't be attributed to shipping code. Cause NOT VERIFIED. Reports are in `proxies-probe/results/crashes/`.
+
+**User's checklist (real subscription; links and credentials stay on the Mac; report only protocol, failing stage, error text and timing)**
+1. **Original problem subscription**
+   - Confirm `dist/Veer.app` and that `Contents/Resources/bin/mihomo -v` reports v1.19.34.
+   - With the system proxy off, update or re-import the subscription and note the import message.
+   - Start the core.
+   - Test the main group and count delay, timeout and failed per protocol.
+   - Pick 2–3 nodes per protocol. For each: turn the system proxy on, open a domestic and a foreign site, run a speed-test site, then turn the system proxy off.
+2. **Large subscription**
+   - Open Proxies.
+   - Scroll the whole page during Test everything.
+   - Collapse all from mid-page (it should land on the first group), then Expand all.
+   - Check that the node in use is easy to find, also when collapsed.
+   - Switch to the map during a test.
+   - Dock and undock the Agent.
+3. **Accessibility**
+   - With Full Keyboard Access on: Tab past the first screen, then press Space on a group's node menu.
+   - With VoiceOver: check whether the Headings rotor lists the groups, and whether the node in use is read as selected.
+
+**Patch release:** the isolated checks are ready. Hold until the user's real-subscription checks pass and the version and build are bumped past 1.1.0 (10). Consider the VoiceOver heading risk too. No tag, no release.
+
+NOT VERIFIED: the real subscription and real-network speed (user), spoken VoiceOver, Full Keyboard Access, macOS 14 VM.
+
+Cleanup: the probe and harness copies in `~/Library/Caches/veer-probe-proxiesperf-acc`, the probe apps, scratch samples, keys and the 64 MB blob were deleted after copying the evidence. The probe's `com.yamax.veer.probe.ppacc` defaults domain was removed. No Instruments recordings. System proxy (HTTP/HTTPS/SOCKS off) and port 7890 (closed) were only read.
+
 ## Proxies grid as one lazy list of rows: expand-all fixed (2026-11-27, Claude)
 
 Follow-up to PR #43 on the user's "Yes, fix expand-all". Evidence: `.codex/local/proxies-perf-20261127/README.md` (Follow-up section), `rows/`, `collapse-frames/flat*.png`, `chevron.png`.
