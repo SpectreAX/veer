@@ -1,5 +1,31 @@
 # Veer macOS handoff
 
+## Proxies group titles as VoiceOver headings (2026-11-29, Claude)
+
+This fixes the heading risk found in the acceptance run below. The group titles came through as `AXButton` with no `AXHeading`, because macOS drops `.isHeader` on a `Button`.
+
+Attempts:
+
+| Attempt | Result |
+|---|---|
+| Trait on the button | stays `AXButton` |
+| `.accessibilityElement(children: .contain)` + `.isHeader` on a wrapper | becomes an `AXGroup` labelled with the group name, still no heading |
+| An unseen leaf `Text(group.name)` behind the button, with `.isHeader` and sort priority 1, laid out like the label with a hidden chevron in front (`GroupSection.title` in `ProxiesView.swift`) | **`AXHeading`** |
+
+The button, its label, its help text, pointer use and keyboard focus are unchanged.
+
+Checks this session:
+- The same read-only external AX client as the acceptance run, on the isolated probe app (`com.yamax.veer.probe.ppacc`, synthetic 12 × 200 sample). Every group now reads `AXHeading` "<name>" and then `AXButton` "Collapse “<name>”", with no wrapper group in between. With all groups collapsed, all 12 headings are present. Evidence: `.codex/local/acceptance-20261129/proxies-probe/results/fix-ax5/`.
+- The design review (no Critical or Major) noted the heading's frame started at the chevron. A hidden chevron now goes in front of the text. A frame dump (`fix-ax7/`; the checker with frames is `.codex/local/group-heading-20261129/axcheck-frames.swift`) shows the heading at x 1826 and 52 × 16, over the visible name. The button is at x 1810 and 68 × 16, and both end at the same x. The review's other Minor, the name read twice, stays: shortening the button label would leave Tab and Voice Control users without the name. Pre-existing: the button has no expanded or collapsed state attribute.
+- `verify.sh` passed after the final change: format, lint, build and 705 tests (42 / 155 / 382 / 126). The log is in `.codex/local/group-heading-20261129/verify.log`.
+- Screenshots came from an isolated build (bundle `com.yamax.veer.snapheading`), because the user's `dist/Veer.app` was open and was not replaced. The first render was zh and en, light and dark. The final code was rendered in zh, light and dark. On macOS 27.3, scenes 05, 05b and 05d show no visible change and no ghost text. The copy was deleted afterwards.
+
+NOT VERIFIED:
+- spoken VoiceOver and the Headings rotor;
+- whether VoiceOver reading the name twice, as the heading and then in the button, is acceptable in practice;
+- Full Keyboard Access;
+- macOS 14.
+
 ## Acceptance of the two post-1.1.0 fixes (2026-11-29, Claude)
 
 Scope: subscription-node connectivity (PR #42) and Proxies page performance with many nodes (PRs #43–#45). This was a docs-only change, and nothing was released. Evidence: `.codex/local/acceptance-20261129/` (`verify.log`, `subscription/`, `proxies-probe/`). PLAN has the same table in Chinese, plus the user's checklist.

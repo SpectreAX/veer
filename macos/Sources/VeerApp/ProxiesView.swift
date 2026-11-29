@@ -224,6 +224,24 @@ struct GroupSection: View {
     }
 
     private var title: some View {
+        // A heading, so VoiceOver can go from group to group past their tiles. macOS drops the trait from
+        // a button and from a container, and makes only a leaf text a heading. So the name is read twice:
+        // once as the heading behind the button, unseen, and once in the button that collapses the group.
+        toggle
+            .background(alignment: .leading) {
+                // The label's layout, so the VoiceOver cursor frames the visible name, not the chevron.
+                HStack(spacing: Spacing.sm) {
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).hidden()
+                    Text(group.name).font(.headline).lineLimit(1)
+                        .foregroundStyle(.clear)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilitySortPriority(1)
+                }
+                .allowsHitTesting(false)
+            }
+    }
+
+    private var toggle: some View {
         Button { store.toggleCollapsed(group.name) } label: {
             HStack(spacing: Spacing.sm) {
                 Image(systemName: "chevron.right")
@@ -238,8 +256,6 @@ struct GroupSection: View {
         .buttonStyle(.plain)
         .help(collapsed ? String(localized: "展开“\(group.name)”") : String(localized: "收起“\(group.name)”"))
         .accessibilityLabel(collapsed ? String(localized: "展开“\(group.name)”") : String(localized: "收起“\(group.name)”"))
-        // A heading, so VoiceOver can go from group to group past their tiles.
-        .accessibilityAddTraits(.isHeader)
     }
 
     private var typeTag: some View { Tag(text: Self.typeLabel(group.type)) }
