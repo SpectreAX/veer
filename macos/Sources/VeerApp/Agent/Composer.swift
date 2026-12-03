@@ -109,10 +109,10 @@ struct ComposerView: View {
             // Agent page and in the panel alike. The system adapts the glass to the window's state,
             // the appearance, and the transparency and contrast settings; nothing of Veer's is drawn
             // over it. Before macOS 26, the regular material, which blurs too.
-            .glassSurface(in: RoundedRectangle(cornerRadius: Radius.large + Spacing.xs, style: .continuous))
+            .glassSurface(in: RoundedRectangle(cornerRadius: Radius.xlarge, style: .continuous))
             .overlay {
                 if droppingFiles {
-                    RoundedRectangle(cornerRadius: Radius.large + Spacing.xs, style: .continuous)
+                    RoundedRectangle(cornerRadius: Radius.xlarge, style: .continuous)
                         .strokeBorder(Color.veerAccent, lineWidth: 2)
                         .allowsHitTesting(false)
                 }

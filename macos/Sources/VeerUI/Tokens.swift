@@ -14,11 +14,15 @@ nonisolated public enum Spacing {
 }
 
 nonisolated public enum Radius {
-    /// Keycaps only.
+    /// Small marks: keycaps, map legend swatches, a replaced rule's strike-through chip.
     public static let tiny: CGFloat = 4
     public static let small: CGFloat = 6
     public static let medium: CGFloat = 10
     public static let large: CGFloat = 16
+    /// The Agent composer's glass container.
+    public static let xlarge: CGFloat = 20
+    /// `floatingPanel()`, such as onboarding.
+    public static let xxlarge: CGFloat = 24
 }
 
 nonisolated public enum Metrics {
@@ -96,11 +100,9 @@ public extension Color {
 
     /// User message bubble: a light wash of the accent with normal text, so the solid accent is
     /// left for primary actions.
-    static let userBubble = Color(nsColor: NSColor(name: "VeerBubble") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.16, green: 0.27, blue: 0.20, alpha: 1)
-            : NSColor(srgbRed: 0.88, green: 0.95, blue: 0.90, alpha: 1)
-    })
+    /// Under Increase Contrast the wash is a little stronger, so the bubble stands further from the page.
+    static let userBubble = adaptive("VeerBubble", light: rgb(0.88, 0.95, 0.90), dark: rgb(0.16, 0.27, 0.20),
+                                     highContrastLight: rgb(0.80, 0.91, 0.83), highContrastDark: rgb(0.18, 0.32, 0.23))
     static let statusSuccess = Color.veerAccent
     /// Not the system's: these are small text, such as a node's delay, on white and on a selected
     /// tile's wash of the accent, where the system's are too faint.
@@ -134,7 +136,9 @@ public enum ChartPalette {
     public static func color(_ index: Int) -> Color {
         let slot = slots[index % slots.count]
         return Color(nsColor: NSColor(name: nil) { appearance in
-            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? slot.dark : slot.light
+            // Increase Contrast's dark appearance takes the dark slot rather than falling back to the light one.
+            let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+            let hex = match == .darkAqua || match == .accessibilityHighContrastDarkAqua ? slot.dark : slot.light
             return NSColor(srgbRed: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255, blue: CGFloat(hex & 0xff) / 255, alpha: 1)
         })
     }

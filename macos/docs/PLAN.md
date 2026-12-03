@@ -2,6 +2,24 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 设计文档对齐、圆角令牌与两条 lint 规则（2026-12-03，Claude）
+
+零视觉改动：只换成渲染结果相同的令牌，并加静态 lint 门槛。证据在 `.codex/local/tokens-docs-20261203/`。
+
+- **文档：** `SPEC.md` 第 10 节缩成索引，视觉规则只以 `DESIGN_SPEC.md`、`Design/TOKENS.md`、`Design/COMPONENTS.md` 为准，只留 `vtool` 改 SDK 版本和延迟色带两点。`DESIGN_SPEC.md` 的 Materials 和 `PanelRevealStack` 偏离项缩成规则加一句理由，测量数据和放弃的方案移到 `docs/reviews/design-rationale.md`；新增菜单栏、停止与空状态、表单宽度与阅读宽度三节，Motion 写明哪些可用 `Motion.quick`、哪些必须走 `Motion.unlessReduced`；偏离表新增 `LazyPullDown`、`ConnectionsTable`、`StraySidebarItems`。`TOKENS.md` 补齐圆角令牌与“提高对比度”规则；`COMPONENTS.md` 补 `accentCheckbox()`、`ActivityToast`/`ToastView`、`FailurePanel`、`FlowLayout`，修正 `ProfileTile` 位置（`ProfilesSheet`），并把六个一行条目补到五项标准。
+- **令牌：** 新增 `Radius.xlarge` 20、`Radius.xxlarge` 24，替换仓库里仅有的三处圆角运算（`floatingPanel`、Agent 输入框、被替换规则的小标签）。`userBubble` 改用 `adaptive(...)`，普通浅色、深色数值不变，新增高对比度两档；`ChartPalette` 在高对比度深色下取深色槽。
+- **lint：** `no_literal_radius` 与 `no_shadow_outside_veerui`（均为 error）。现有代码 0 命中；临时加入的 `cornerRadius: 12`、`Radius.large + 2`、`.shadow(radius: 4)` 三处均报 error，已删除。基线未动。
+- **`TextFit`：** 只有它自己的测试在用，已删除 `TextFit.swift` 和 `TextFitTests.swift`（4 项测试）。新增 `TokenTests`（3 项）。
+
+| 项目 | 结果 | 证据 |
+| --- | --- | --- |
+| `verify.sh` | PASS | 格式、lint、构建通过，704 项测试全部通过（41/155/382/126；原 705，VeerUITests −4 +3），`verify.log`。worktree 里先缺 `vendor/mihomo`，一项内核集成测试因此失败（`verify-without-core.log`），链入内核后通过 |
+| lint 能拦住违规 | PASS | `lint-clean.log`（0 命中）、`lint-probe.log`（3 个 error） |
+| 像素不变 | PASS（离屏渲染） | `ImageRenderer` 2x 渲染新旧表达式逐像素比较，全部 0 差异；正对照（圆角 4 对 5）能测出差异。SDK 声明 `RoundedRectangle` 默认即 `.continuous`，所以 `TurnView` 写明样式不改像素。`userBubble` 与图表色在浅色、深色下数值由 `TokenTests` 锁定 |
+| 截图对比 | 不可作证 | 隔离构建的基线与自身重渲染就有 149/288 张不同（玻璃与时序），故不以截图作像素证据；对比文件保留在证据目录 |
+
+未验证（NOT VERIFIED）：高对比度下的新 `userBubble` 和图表色（`NSAppearance(named:)` 拿不到高对比度外观，需要人打开“提高对比度”查看）；macOS 14 虚拟机（外观未变，按规则只需列出）。未构建 `dist/Veer.app`。
+
 ## 1.1.0 之后两项修复的验收（2026-11-29，Claude）
 
 对象：订阅节点连接（PR #42）和代理页大量节点性能（PR #43–#45）。被测构建为 `main` `3cd9bfd` 加归档 `macos/dist/builds/2026-11-27-proxies-grid-rows/`，后者由 `5ba3ed1` 构建，此后只改了交接记录。版本 1.1.0（10），可执行文件 `4b411154…10d6`，与 `build.sha256` 和 `dist/Veer.app` 一致，深度严格签名校验通过。内核：`vendor/mihomo -v` 和归档内的 `Resources/bin/mihomo -v` 均为 v1.19.34（go1.27.4）。证据：`.codex/local/acceptance-20261129/`。
