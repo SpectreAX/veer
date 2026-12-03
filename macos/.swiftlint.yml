@@ -71,7 +71,7 @@ custom_rules:
     name: "Liquid Glass outside VeerUI"
     regex: '\.(glassEffect|glassProminent|glass)\b'
     excluded: 'Sources/VeerUI/'
-    message: "Use primaryAction(), secondaryAction() or floatingPanel(): VeerUI holds the macOS 14 fallback (SPEC 10)."
+    message: "Use primaryAction(), secondaryAction() or floatingPanel(): VeerUI holds the macOS 14 fallback (DESIGN_SPEC, Materials)."
     severity: error
   no_macos26_api_outside_veerui:
     name: "macOS 26 API outside VeerUI"
@@ -116,5 +116,18 @@ custom_rules:
     included: 'Sources/(VeerApp|VeerUI)/'
     message: "Use a Spacing token."
     severity: warning
+  no_literal_radius:
+    name: "Literal corner radius"
+    # A trailing `//` or `/*` comment after a token is not arithmetic.
+    regex: '(cornerRadius:\s*[1-9][0-9]*|Radius\.\w+\s*([+\-*]|/(?![/*])))'
+    included: 'Sources/(VeerApp|VeerUI)/'
+    message: "Use a Radius token as it is (Design/TOKENS.md): a new size goes into Radius with a comment saying what it is for."
+    severity: error
+  no_shadow_outside_veerui:
+    name: "Shadow outside VeerUI"
+    regex: '\.shadow\('
+    included: 'Sources/VeerApp/'
+    message: "Do not draw shadows in page code: glass brings the system's own (DESIGN_SPEC, Materials). A shadow Veer needs goes into VeerUI."
+    severity: error
 
 reporter: xcode

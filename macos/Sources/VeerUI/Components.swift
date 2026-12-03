@@ -243,7 +243,7 @@ public extension View {
     /// A panel that floats above the window, such as onboarding: Liquid Glass on macOS 26, the
     /// regular material before it. Not for ordinary content, which stays on solid `panel()`.
     func floatingPanel(padding: CGFloat = Spacing.xl) -> some View {
-        self.padding(padding).glassSurface(in: RoundedRectangle(cornerRadius: Radius.large * 1.5, style: .continuous))
+        self.padding(padding).glassSurface(in: RoundedRectangle(cornerRadius: Radius.xxlarge, style: .continuous))
     }
 
     /// Liquid Glass in `shape` on macOS 26; the regular material with a hairline edge before it.

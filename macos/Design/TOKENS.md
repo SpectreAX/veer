@@ -10,7 +10,15 @@ Do not force native controls into matching sizes.
 
 ## Radius
 
-`Radius`: `tiny` 4 (keycaps only), `small` 6, `medium` 10, `large` 16.
+`Radius`: `tiny` 4 (small marks: keycaps, map legend swatches), `small` 6, `medium` 10, `large` 16,
+`xlarge` 20 (the Agent composer's glass), `xxlarge` 24 (`floatingPanel()`).
+
+- Page code uses a token as it is: no literal radius and no arithmetic on `Radius`. A new size goes
+  into `Radius` with a comment saying what it is for. The `no_literal_radius` lint rule checks this in
+  `VeerApp` and `VeerUI`.
+- Corners are continuous, the system's own. SwiftUI's `RoundedRectangle(cornerRadius:)` already
+  defaults to `style: .continuous` (the SDK declares it so), so writing the style out changes nothing;
+  never use `.circular`.
 
 ## Layout
 
@@ -44,6 +52,11 @@ tokens only (`no_literal_animation`).
 | `diffAdded`, `diffRemoved` | Diff lines |
 | `subtleFill` | Quiet fill for secondary text |
 | `ChartPalette` | Categorical chart colors in fixed order. A seventh category folds into `other` |
+
+Every custom color covers light, dark and their Increase Contrast variants (`adaptive(...)` in
+`Tokens.swift`), or comes from a system color that does. `ChartPalette` is the exception: it keeps its
+color-blindness-checked pairs under Increase Contrast too (light or dark by appearance) and relies on
+legends that show each value.
 
 Use `Color.primary` and `Color.secondary` for text. Raw colors belong only in `VeerUI`; SwiftLint
 enforces this.

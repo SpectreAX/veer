@@ -1,5 +1,22 @@
 # Veer macOS handoff
 
+## Design docs aligned, radius tokens, two lint rules (2026-12-03, Claude)
+
+Zero visual change: token swaps that draw the same pixels, plus static lint gates. Evidence: `.codex/local/tokens-docs-20261203/`.
+
+What changed:
+- Docs. `docs/SPEC.md` section 10 is now an index pointing at `DESIGN_SPEC.md`, `Design/TOKENS.md` and `Design/COMPONENTS.md` as the only visual source of truth; it keeps the `vtool` SDK stamp and the delay colour bands. `DESIGN_SPEC.md`: Materials and the `PanelRevealStack` row cut to rules with one reason each (conclusions kept; the panel's motion rules are a bullet under Navigation), history and measurements moved to `docs/reviews/design-rationale.md`. New sections: Menu bar, Stopped and empty states, Sheets and reading width. Motion spells out what may keep `Motion.quick` and what must go through `Motion.unlessReduced`. Three new deviation rows: `LazyPullDown`, `ConnectionsTable`, `StraySidebarItems`. `TOKENS.md`: full radius scale, the no-arithmetic rule, corner style, Increase Contrast. `COMPONENTS.md`: `accentCheckbox()`, `ActivityToast`/`ToastView`, `FailurePanel`, `FlowLayout`; `ProfileTile` is in `ProfilesSheet`; six one-line entries brought up to the five standard points.
+- Tokens. `Radius.xlarge` 20 and `Radius.xxlarge` 24 replace the only three radius calculations (`floatingPanel`, the Agent composer, the replaced-rule chip in `TurnView`). `userBubble` now uses `adaptive(...)` with the same light and dark values plus Increase Contrast ones; `ChartPalette` takes the dark slot under Increase Contrast dark.
+- Lint. `no_literal_radius` and `no_shadow_outside_veerui`, both errors. 0 hits in current code. The baseline is untouched.
+- `TextFit` removed with its 4 tests; only its own test used it. `TokenTests` (3 tests) added.
+
+Checks this session:
+- `verify.sh` passed: format, lint, build, 704 tests (41 / 155 / 382 / 126). The first run failed one core integration test only because the worktree had no `vendor/mihomo`; with the core linked it passed.
+- Lint proof: three temporary lines (`cornerRadius: 12`, `Radius.large + 2`, `.shadow(radius: 4)`) each failed as an error in `verify.sh --lint-only`, then were removed.
+- Pixels: offscreen `ImageRenderer` at 2x, old against new expressions, 0 differing pixels for all; the positive control (radius 4 against 5) differs. The macOS 27.2 SDK declares `RoundedRectangle(cornerRadius:style:)` with `.continuous` as default, so the `TurnView` style change is a no-op, as is circular against continuous in general. Snapshot comparison was tried on isolated builds (`com.yamax.veer.pixelcheck`) but the baseline differed from its own second render in 149 of 288 images, so it proves nothing either way; the copies were deleted.
+
+NOT VERIFIED: Increase Contrast rendering of the new `userBubble` and chart colours (needs a person with the setting on); macOS 14 VM. `dist/Veer.app` was not rebuilt.
+
 ## Proxies group titles as VoiceOver headings (2026-11-29, Claude)
 
 This fixes the heading risk found in the acceptance run below. The group titles came through as `AXButton` with no `AXHeading`, because macOS drops `.isHeader` on a `Button`.

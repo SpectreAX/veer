@@ -440,7 +440,7 @@ struct ChangeRow: View {
                                 .strikethrough(true, color: Color.statusFailure.opacity(0.6))
                                 .lineLimit(1).truncationMode(.middle)
                                 .padding(.horizontal, Spacing.xs).padding(.vertical, Spacing.xxs)
-                                .background(Color.diffRemoved, in: RoundedRectangle(cornerRadius: Radius.small - 2))
+                                .background(Color.diffRemoved, in: RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous))
                         }
                     }
                 }
