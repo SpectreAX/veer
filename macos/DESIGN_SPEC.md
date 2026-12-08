@@ -71,8 +71,9 @@ Brand expression must not damage native usability.
 
 - With the core stopped, the main window alone must reach switching profiles, managing profiles,
   per-app routing, and import and export, without starting the core or going through the menu bar:
-  none of these needs a running core, and a stopped core is when people fix their setup. Managing
-  profiles from a stopped window is the next planned item and does not fully hold yet.
+  none of these needs a running core, and a stopped core is when people fix their setup.
+  `CoreNotRunningView`, `ToolsView` ("数据"), and the title's `ProfileMenu` all open Manage
+  Profiles without starting the core.
 - Pages that need the core say so in their own empty state, with Start as the way on (`CoreNotRunningView`).
 
 ## Sheets and reading width
@@ -185,7 +186,7 @@ as a violation unless its reason no longer holds. Anything not listed here is no
 | The window has no toolbar at all in full screen | AppKit moves a toolbar to a window of its own in front of the content, which covers the floating controls, and entering full screen shows it again if it is hidden | SPEC 5, `EmptyWindowToolbar` |
 | The page title and profile menu sit on one glass capsule in the top row | Veer draws its title over the window rather than in the system toolbar it leaves empty, so the system gives it no backing, and the soft scroll edge alone leaves text scrolling under it readable. The capsule is the toolbar capsules' regular glass and 40 pt height, so the row reads as one set of controls ([rationale](docs/reviews/design-rationale.md#the-page-title-capsule)) | SPEC 5, `MainView.pageTitle` |
 | Proxies' add button shares a glass group with the view controls | A group of its own would make four, and the HIG asks for at most three | SPEC 5, `ProxiesView` |
-| Own glass switch instead of a segmented picker in the top row | Outside a real toolbar, which Veer leaves empty, the system's picker draws its own track instead of glass. The selection is a neutral shape, so it does not use the system accent | SPEC 5, `GlassSwitch` |
+| Own glass switch instead of a segmented picker in the top row | Outside a real toolbar, which Veer leaves empty, the system's picker draws its own track instead of glass. The selection is a neutral interactive glass capsule on macOS 26 (and a clear glass lens when scrubbed), with a neutral shape fallback on macOS 14, so it does not use the system accent | SPEC 5, `GlassSwitch` |
 | Back button floats in the top row instead of `NavigationStack` | A stack's back button belongs to the system toolbar, which Veer leaves empty | SPEC 5, `MainView` |
 | "Later" instead of "Cancel" in the TUN helper alert | It puts the install off rather than calling anything off, and Esc still works. The wording is the product owner's | SPEC 4.1, `HelperPrompt` |
 | Sidebar selection stays in the accent color when the focus moves | Pages put the cursor in their own field, and the system's dimming then flashes between two looks on every click. The product owner asked for one look | SPEC 5, `selectionHighlight` |

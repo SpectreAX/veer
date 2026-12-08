@@ -19,6 +19,11 @@ struct ToolsView: View {
                 ToolRow(title: Page.logs.title, detail: String(localized: "内核的实时日志"), symbol: Page.logs.symbol, opensPage: true) { store.page = .logs }
             }
             Section(String(localized: "数据")) {
+                ToolRow(title: String(localized: "管理配置…"), detail: String(localized: "切换、更新、编辑节点与分流，或删除配置"),
+                        symbol: "folder") {
+                    store.manageProfiles()
+                }
+                .disabled(store.profiles.isEmpty)
                 ToolRow(title: String(localized: "导出配置…"), detail: String(localized: "合并“我的分流”后的 mihomo YAML"), symbol: "square.and.arrow.up") {
                     if let profile = store.activeProfile { ConfigExport.run(profile, store: store) }
                 }

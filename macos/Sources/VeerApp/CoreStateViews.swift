@@ -23,9 +23,12 @@ struct CoreNotRunningView: View {
             let starting = store.phase == .starting, profile = store.activeProfile != nil
             let detail = profile ? message : String(localized: "先导入一个配置。")
             let startNotice = starting ? nil : store.coreStartNetworkNotice
+            let canManage = !starting && profile
             StateView(symbol: symbol, title: starting ? String(localized: "内核正在启动…") : String(localized: "内核没有运行"),
                       message: detail, actionNotice: startNotice,
-                      actionTitle: starting ? nil : profile ? String(localized: "启动") : String(localized: "导入配置…")) {
+                      actionTitle: starting ? nil : profile ? String(localized: "启动") : String(localized: "导入配置…"),
+                      secondaryActionTitle: canManage ? String(localized: "管理配置…") : nil,
+                      secondaryAction: canManage ? { store.manageProfiles() } : nil) {
                 if profile { store.start() } else { store.openImport() }
             }
         }

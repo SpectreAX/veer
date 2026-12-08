@@ -83,15 +83,18 @@ public struct Chip: View {
     }
 }
 
-/// Centered empty / error / informational state with an optional action.
+/// Centered empty / error / informational state with optional actions.
 public struct StateView: View {
     public init(symbol: String, title: String, message: String? = nil, actionNotice: String? = nil,
-                actionTitle: String? = nil, action: (() -> Void)? = nil) {
+                actionTitle: String? = nil, secondaryActionTitle: String? = nil,
+                secondaryAction: (() -> Void)? = nil, action: (() -> Void)? = nil) {
         self.symbol = symbol
         self.title = title
         self.message = message
         self.actionNotice = actionNotice
         self.actionTitle = actionTitle
+        self.secondaryActionTitle = secondaryActionTitle
+        self.secondaryAction = secondaryAction
         self.action = action
     }
 
@@ -108,6 +111,8 @@ public struct StateView: View {
     public var message: String?
     private var actionNotice: String?
     public var actionTitle: String?
+    public var secondaryActionTitle: String?
+    public var secondaryAction: (() -> Void)?
     public var action: (() -> Void)?
 
     public var body: some View {
@@ -126,7 +131,20 @@ public struct StateView: View {
                 if let actionNotice {
                     Text(actionNotice).font(.callout).foregroundStyle(.primary).multilineTextAlignment(.center)
                 }
-                Button(actionTitle, action: action).secondaryAction()
+                if let secondaryActionTitle, let secondaryAction {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Spacing.sm) {
+                            Button(actionTitle, action: action).secondaryAction()
+                            Button(secondaryActionTitle, action: secondaryAction).secondaryAction()
+                        }
+                        VStack(spacing: Spacing.sm) {
+                            Button(actionTitle, action: action).secondaryAction()
+                            Button(secondaryActionTitle, action: secondaryAction).secondaryAction()
+                        }
+                    }
+                } else {
+                    Button(actionTitle, action: action).secondaryAction()
+                }
             }
         }
         .frame(maxWidth: 320)
@@ -372,9 +390,34 @@ public struct SegmentedControl<Value: Hashable>: View {
     }
 }
 
+/// Pure geometry helpers for `GlassSwitch` drag scrubbing and snapping.
+nonisolated public enum GlassSwitchLayout {
+    public static func clampedCenterX(for locationX: CGFloat, in frames: [CGRect]) -> CGFloat? {
+        guard let minimum = frames.map(\.midX).min(), let maximum = frames.map(\.midX).max() else { return nil }
+        return min(max(locationX, minimum), maximum)
+    }
+
+    public static func nearestIndex(for centerX: CGFloat, in frames: [CGRect]) -> Int? {
+        frames.enumerated().min { abs($0.element.midX - centerX) < abs($1.element.midX - centerX) }?.offset
+    }
+
+    public static func lensWidth(at index: Int, in frames: [CGRect], expanded: Bool) -> CGFloat {
+        guard frames.indices.contains(index) else { return 44 }
+        return frames[index].width + (expanded ? 6 : 0)
+    }
+}
+
+private struct GlassSwitchFramesKey: PreferenceKey {
+    static let defaultValue: [Int: CGRect] = [:]
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
 /// A switch that stands alone in the window's top row, on glass that the toolbar gives it. Custom because the system's segmented picker draws its own track there, and only takes on glass
 /// inside a real toolbar, which Veer leaves empty (see DESIGN_SPEC). Selection is a shape, not a
-/// color, and buttons keep it reachable from the keyboard and VoiceOver.
+/// color, and buttons keep it reachable from the keyboard and VoiceOver. On macOS 26 the selected
+/// pill uses interactive Liquid Glass and dragging across segments slides a clear glass lens.
 public struct GlassSwitch<Value: Hashable>: View {
     public init(label: String, selection: Binding<Value>, options: [Option]) {
         self.label = label
@@ -398,33 +441,132 @@ public struct GlassSwitch<Value: Hashable>: View {
     @Binding public var selection: Value
     public let options: [Option]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
     @Namespace private var indicator
+    @State private var segmentFrames: [Int: CGRect] = [:]
+    @GestureState private var dragLocationX: CGFloat?
+
+    private static var trackSpace: String { "GlassSwitchTrack" }
+
+    private var orderedFrames: [CGRect] {
+        let frames = options.indices.compactMap { segmentFrames[$0] }
+        return frames.count == options.count ? frames : []
+    }
+
+    private var selectedIndex: Int? { options.firstIndex { $0.value == selection } }
+
+    private var dragCenterX: CGFloat? {
+        guard isEnabled, let dragLocationX, !orderedFrames.isEmpty else { return nil }
+        return GlassSwitchLayout.clampedCenterX(for: dragLocationX, in: orderedFrames)
+    }
+
+    private var dragTargetIndex: Int? {
+        dragCenterX.flatMap { GlassSwitchLayout.nearestIndex(for: $0, in: orderedFrames) }
+    }
 
     public var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                let isSelected = option.value == selection
-                Button { selection = option.value } label: {
-                    if let symbol = option.symbol {
-                        Label(option.title, systemImage: symbol).labelStyle(.iconOnly).font(.title3)
-                    } else {
-                        Text(option.title).font(.callout.weight(.medium)).padding(.horizontal, Spacing.md)
-                    }
-                }
-                .buttonStyle(GlassSwitchButtonStyle())
-                .background {
-                    if isSelected {
-                        Capsule().fill(Color.primary.opacity(0.14)).matchedGeometryEffect(id: "selection", in: indicator)
-                    }
-                }
-                // A word says it already; a symbol needs the tooltip.
-                .help(option.symbol == nil ? "" : option.title)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                segmentButton(index: index, option: option)
             }
         }
+        .coordinateSpace(name: Self.trackSpace)
+        .onPreferenceChange(GlassSwitchFramesKey.self) { segmentFrames = $0 }
+        .background { dragFallbackLens }
+        .overlay { dragGlassLens }
+        .simultaneousGesture(dragGesture)
         .animation(reduceMotion ? nil : Motion.standard, value: selection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+
+    private func segmentButton(index: Int, option: Option) -> some View {
+        let isSelected = option.value == selection
+        return Button { selection = option.value } label: {
+            if let symbol = option.symbol {
+                Label(option.title, systemImage: symbol).labelStyle(.iconOnly).font(.title3)
+            } else {
+                Text(option.title).font(.callout.weight(.medium)).padding(.horizontal, Spacing.md)
+            }
+        }
+        .buttonStyle(GlassSwitchButtonStyle())
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: GlassSwitchFramesKey.self, value: [index: proxy.frame(in: .named(Self.trackSpace))])
+            }
+        }
+        .background {
+            if isSelected, dragCenterX == nil {
+                GlassSwitchSelectionPill(indicator: indicator)
+            }
+        }
+        // A word says it already; a symbol needs the tooltip.
+        .help(option.symbol == nil ? "" : option.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var dragGlassLens: some View {
+        if #available(macOS 26, *), let dragCenterX, !orderedFrames.isEmpty {
+            let target = dragTargetIndex ?? selectedIndex ?? 0
+            let width = GlassSwitchLayout.lensWidth(at: target, in: orderedFrames, expanded: !reduceMotion)
+            let height: CGFloat = reduceMotion ? 32 : 36
+            let midY = orderedFrames[target].midY
+            Color.clear
+                .frame(width: width, height: height)
+                .glassEffect(.clear.interactive(), in: Capsule())
+                .position(x: dragCenterX, y: midY)
+                .allowsHitTesting(false)
+                .animation(reduceMotion ? nil : Motion.quick, value: width)
+        }
+    }
+
+    @ViewBuilder private var dragFallbackLens: some View {
+        if #unavailable(macOS 26), let dragCenterX, !orderedFrames.isEmpty {
+            let target = dragTargetIndex ?? selectedIndex ?? 0
+            let width = GlassSwitchLayout.lensWidth(at: target, in: orderedFrames, expanded: false)
+            Capsule()
+                .fill(Color.primary.opacity(0.14))
+                .frame(width: width, height: orderedFrames[target].height)
+                .position(x: dragCenterX, y: orderedFrames[target].midY)
+                .allowsHitTesting(false)
+                .animation(reduceMotion ? nil : Motion.quick, value: width)
+        }
+    }
+
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.trackSpace))
+            .updating($dragLocationX) { value, state, _ in
+                state = value.location.x
+            }
+            .onEnded { value in
+                let frames = orderedFrames
+                guard isEnabled, !frames.isEmpty,
+                      let clamped = GlassSwitchLayout.clampedCenterX(for: value.location.x, in: frames),
+                      let target = GlassSwitchLayout.nearestIndex(for: clamped, in: frames),
+                      options[target].value != selection else { return }
+                withAnimation(reduceMotion ? nil : Motion.standard) {
+                    selection = options[target].value
+                }
+            }
+    }
+}
+
+private struct GlassSwitchSelectionPill: View {
+    @Environment(\.isEnabled) private var isEnabled
+    let indicator: Namespace.ID
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            Capsule()
+                .fill(Color.primary.opacity(isEnabled ? 0.08 : 0.04))
+                .glassEffect(isEnabled ? .regular.interactive() : .regular, in: Capsule())
+                .opacity(isEnabled ? 1 : 0.45)
+                .matchedGeometryEffect(id: "selection", in: indicator)
+        } else {
+            Capsule()
+                .fill(Color.primary.opacity(isEnabled ? 0.14 : 0.06))
+                .matchedGeometryEffect(id: "selection", in: indicator)
+        }
     }
 }
 

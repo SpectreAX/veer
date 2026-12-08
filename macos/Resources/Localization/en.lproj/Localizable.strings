@@ -1644,3 +1644,4 @@
 "筛选" = "Filter";
 "筛选（%@）" = "Filter (%@)";
 "按进程、应用或策略组筛选" = "Filter by process, app or policy group";
+"切换、更新、编辑节点与分流，或删除配置" = "Switch, update, edit nodes and routing, or delete profiles";

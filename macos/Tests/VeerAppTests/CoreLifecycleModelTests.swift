@@ -8,6 +8,35 @@ import VeerTestSupport
 /// State-machine exploration, crash/proxy race checks, and real `ProxyStore` interleavings
 /// (audit 4.2, batch 4). Everything runs in memory against a fake `SystemProxy` and stub core.
 @MainActor struct CoreLifecycleModelTests {
+    @Test func manageProfilesOpensSheetWithoutStartingStoppedCore() throws {
+        let fakeProxy = FakeMacProxy()
+        let (store, root) = try Self.makeStore(proxy: fakeProxy.systemProxy)
+        defer { TestFiles.remove(root) }
+
+        store.onboarding = .addProfile
+        store.manageProfiles()
+
+        #expect(store.showingProfiles)
+        #expect(store.onboarding == nil)
+        #expect(store.phase == .stopped)
+        #expect(!fakeProxy.anyEnabled)
+    }
+
+    @Test func activateSwitchesProfileWhileCoreIsStoppedWithoutStartingCore() throws {
+        let fakeProxy = FakeMacProxy()
+        let (store, root) = try Self.makeStore(proxy: fakeProxy.systemProxy)
+        defer { TestFiles.remove(root) }
+
+        let secondID = try #require(store.profiles.last?.id)
+        #expect(secondID != store.activeProfileID)
+        store.activate(secondID)
+
+        #expect(store.activeProfileID == secondID)
+        #expect(store.phase == .stopped)
+        #expect(store.switchingTo == nil)
+        #expect(!fakeProxy.anyEnabled)
+    }
+
     @Test func coreExitWhileSystemProxyEnableIsInFlightRestoresProxyAndKeepsPreference() async throws {
         let fakeProxy = FakeMacProxy()
         let (store, root) = try Self.makeStore(proxy: fakeProxy.systemProxy)
