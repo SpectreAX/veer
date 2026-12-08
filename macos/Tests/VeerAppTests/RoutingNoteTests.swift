@@ -3,6 +3,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 /// The note under the rule picker in a profile's My Routing: it describes what is chosen, and with
 /// the subscription's rules it still says what the template would do, since choosing it applies at once.

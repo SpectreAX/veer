@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 import Yams
 
 /// `ConfigImporter.readableUnicode` turns libyaml's `\UXXXXXXXX` escapes back into characters. Only a

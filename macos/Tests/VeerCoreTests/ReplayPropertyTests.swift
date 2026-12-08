@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// Replaying reviewed edits (a subscription update) must give the configuration that was reviewed.
 struct ReplayPropertyTests {

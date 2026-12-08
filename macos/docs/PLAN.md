@@ -2,6 +2,19 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 四目标审计第 3A 批：共享性质测试工具、核心性质测试、附件链接隐藏规则（2026-12-08，Claude）
+
+依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节（3.2、4.1、4.3.4）。证据在 `.codex/local/batch3a-20261208/`。删除死代码、合并 DNS/地区、Release 去掉截图脚手架留给 3B，状态机探索留给第 4 批。
+
+- **共享测试工具：** 新的 `VeerTestSupport` 目标（`Tests/VeerTestSupport`），放 `Gen.swift`（种子、`VEER_PROPERTY_DEEP=1` 时 25 倍用例、收缩）和 `TestFiles`，四个测试目标都依赖它。`VeerProxyTests` 自己那份 `TestFiles` 删掉。
+- **新性质测试（默认约 200 例，深度模式 25 倍）：** `ReversibleChanges` 随机做/撤销/重做/按钮撤销/遗忘/拒绝撤销对照参考栈模型；`RuntimeConfig` 快路径与解析路径对 1,024 种设置组合和随机配置片段给出相同配置；分享链接端口范围、损坏链接不崩溃且节点完整、导入结果再导入一致且名称唯一、20 组链接过 `mihomo -t`；`DNSWire.parse` 对损坏和随机字节只返回或抛错；`LineDiff` 能还原两边文字；`uniqued` 保留首次出现的顺序；`NodeLocator.locate` 与逐个查找的参考实现一致；匿名配置和附件不泄露服务器、密码、UUID、令牌、SNI、Host、hosts、DoH 和用户名；附件链接规则见下。
+- **附件链接规则（4.3.4）：** 普通网页链接保留主机和路径（去掉查询和长不透明段），方便问分流。带账号的代理链接、订阅链接（`sub`/`subscribe` 等路径段、`/link/<令牌>`、`token`/`key`/`auth` 等参数）和指向已保存订阅主机或其子域名的链接整个换成“[已隐藏]”。`AgentStore.attach` 把 `ProxyStore.subscriptionHosts`（只在本机读钥匙串）传给 `AttachmentReader.read`。SPEC、REQUIREMENTS 已对齐。
+- **性质测试找到的旧漏洞：** 分享链接或网页链接前面紧贴中文时（“节点ss://…”“订阅https://…”），`\b` 不成立，整条链接连同密码原样发出。改为“前面不是协议字符”，网页链接遇到中文结束，分享链接遇到紧贴的网页链接结束。
+
+`verify.sh` 通过，741 项（41/157/412/131），比 722 多 19 项。先失败：9 个整条隐藏的用例在旧代码上全部失败；链接性质在旧代码上找到紧贴中文的分享链接。两个隐私性质深度模式（5,000 例）换两个种子都通过。完整测试前后 `$TMPDIR`、`/private/tmp` 的 `veer-*` 都是 0 项，`~/Library/Preferences` 都是 1 项，没有新增。历史测试 plist 已删 56,687 个（按前缀计数和压缩包在 `.codex/local/plist-cleanup-20261208/`），`com.yamax.veer.plist` 和 `Veer.plist` 前后 SHA-256 一致。未验证：`scripts/snapshots.sh`（无视图改动）、macOS 14 虚拟机。
+
+变异检查（每轮一次构建，改完用备份恢复并 `cmp` 核对）：撤销栈去掉 id 检查、快路径反转 DNS 条件、端口放宽到 0–65536、`uniqued` 保留最后一个、地区查找先英文后中文、订阅主机不认子域名、去掉 `/link/` 规则、匿名视图发真实节点名、DNS 一律拒绝、导入不加名称后缀，都被对应性质抓到；diff 回溯插删颠倒时测试进程崩溃（也算抓到）。去掉最长递增子序列里的替换不影响正确性（只是 diff 变长），还原性质测不出，属预期。无界面改动，未构建 `dist/Veer.app`。
+
 ## 四目标审计第 2 批：导入移出主线程、健康检查提速、测试卫生（2026-12-08，Claude）
 
 依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节。证据在 `.codex/local/batch2-20261208/`。基准都在 `~/Library/Caches` 下的隔离副本里跑，合成数据，取 5 次中位数。

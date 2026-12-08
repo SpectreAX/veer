@@ -1,5 +1,25 @@
 # Veer macOS handoff
 
+## Four-goal audit, batch 3A: shared property harness, core properties, attachment link policy (2026-12-08, Claude)
+
+Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md` (3.2, 4.1, 4.3.4). Evidence: `.codex/local/batch3a-20261208/`. Dead code, DNS and region merges, the Release snapshot split and `snapshots.sh` plist cleanup are batch 3B; state-machine exploration is batch 4.
+
+What changed:
+- New `VeerTestSupport` target (`Tests/VeerTestSupport`) with `Gen.swift` and `TestFiles`; all four test targets depend on it. `VeerProxyTests`' own `TestFiles` is gone.
+- New properties, 200 cases by default and 25 times that under `VEER_PROPERTY_DEEP=1`: `ReversibleChanges` against a reference stack model (make, undo, redo, the per-change buttons, forget, refused undo); `RuntimeConfig` fast path against the parsing path; share-link ports, damaged links, import round trip and unique names, and 20 link lists through `mihomo -t`; `DNSWire.parse` on damaged and random bytes; `LineDiff` reconstruction; `uniqued`; `NodeLocator.locate` against its one-by-one reference; anonymized and attached configs leak no secret; attachment links.
+- Attachment links (4.3.4): an ordinary web link keeps its host and plain path. A link with a login, a subscription link (a `sub`/`subscribe`-style path segment, `/link/<token>`, or a `token`/`key`/`auth`-style parameter in the query or fragment) or a link to a saved subscription's host or a host under it becomes `[已隐藏]` whole. `AgentStore.attach` passes `ProxyStore.subscriptionHosts` (read from the keychain on this Mac) to `AttachmentReader.read`. SPEC and REQUIREMENTS updated.
+- Found by the link property, older than this batch: a share link or web link glued to Chinese text ("节点ss://…", "订阅https://…") has no `\b` before it, so it was sent whole, password included. Links now start after any non-scheme character; web links end at CJK text and share links end where a glued web link starts.
+- Historical test plists: 56,687 deleted from `~/Library/Preferences` (prefix counts and an archive in `.codex/local/plist-cleanup-20261208/`); `com.yamax.veer.plist` and `Veer.plist` checked by SHA-256 before and after.
+
+Checks this session:
+- Failing first: all 9 whole-link cases failed on the old sanitizer (`tests/b3-policy-first.log`); the link property failed on the glued-Chinese share link (`tests/b3-privacy-first.log`).
+- Mutations, one build per round, restored from backups and checked with `cmp`: all 10 behaviour-changing mutations were caught (see PLAN for the list); the diff backtrack mutation traps. Dropping the LIS replacement keeps diffs correct, so reconstruction cannot see it (expected).
+- Deep runs (5,000 cases) of both privacy properties with two seeds passed.
+- `verify.sh` passed with 741 tests (41 / 157 / 412 / 131), up 19 from 722. Leftovers before and 10 s after it: 0 `veer-*` in `$TMPDIR` and `/private/tmp`, 1 in `~/Library/Preferences`, both times.
+- NOT VERIFIED: `scripts/snapshots.sh` (no view code changed); the macOS 14 VM.
+
+No UI change. `dist/Veer.app` was not rebuilt.
+
 ## Four-goal audit, batch 2: imports off the main thread, faster health check, test hygiene (2026-12-08, Claude)
 
 Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md`. Evidence: `.codex/local/batch2-20261208/`. Benchmarks ran in isolated copies under `~/Library/Caches`, on synthetic data, as medians of 5.

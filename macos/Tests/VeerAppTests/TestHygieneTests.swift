@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import VeerApp
 import VeerProxy
+import VeerTestSupport
 
 /// Test and snapshot stores leave nothing behind once removed.
 @MainActor struct TestHygieneTests {

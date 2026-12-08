@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import VeerCore
 @testable import VeerProxy
+import VeerTestSupport
 import Yams
 
 struct RuntimeConfigTests {

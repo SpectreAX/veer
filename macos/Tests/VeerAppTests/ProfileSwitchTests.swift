@@ -4,6 +4,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 /// Profile switching on the real `ProxyStore` with the bundled Mihomo (`VEER_MIHOMO_BIN`), on this
 /// Mac only: nodes are HTTP proxies on 127.0.0.1 that answer every delay test themselves, the core

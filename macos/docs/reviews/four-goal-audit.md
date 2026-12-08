@@ -487,8 +487,8 @@ REQUIREMENTS line 56 says server addresses and subscription links are never sent
 
 ## Decisions (2026-12-08)
 
-The user's answers to this audit, relayed from the session that ran it. Batches 1 and 2 are done;
-the rest are recorded here for later batches and are not implemented yet.
+The user's answers to this audit, relayed from the session that ran it. Batches 1, 2 and 3A are
+done; 3B (deletion, merges, the Release snapshot split) and 4 (state machines) are not implemented yet.
 
 **Batch 1 (fixed, with failing-first tests):**
 
@@ -509,7 +509,7 @@ the rest are recorded here for later batches and are not implemented yet.
   - Do/undo/redo is not in this batch. `ReversibleChanges` is in `VeerProxy` and the harness is in
     `VeerCoreTests`; it comes with the properties of 4.1, when the harness is shared.
 
-**Attachments (4.3.4).**
+**Attachments (4.3.4), done in batch 3A.**
 
 - Keep the host of an ordinary web URL, because routing questions need it.
 - Redact the whole URL in three cases:
@@ -539,6 +539,15 @@ the rest are recorded here for later batches and are not implemented yet.
 - Temp leftovers: test settings are path-named suites inside each test's folder.
 - Page-switch hitch: SwiftUI rebuilding the page subtree on every switch. Not changed; it needs pages
   kept mounted, which is a structural change to `MainView`.
+
+**Batch 3A (done, 2026-12-08):** see PLAN and the handoff for numbers.
+
+- 3.2 and 4.1: `Gen.swift` and `TestFiles` moved to a shared `VeerTestSupport` target. New
+  properties for do/undo/redo, the two runtime-config builders, share links and import, DNS
+  parsing, diffs, `uniqued`, the node locator, and leak-freedom of anonymized configs and
+  attachments. Each was mutation-checked.
+- 4.3.4 as decided above. The link property also found that links glued to Chinese text were not
+  recognised at all, and so were sent whole; fixed.
 
 **State machines (step 7).**
 

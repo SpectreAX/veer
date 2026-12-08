@@ -1,6 +1,7 @@
 import SwiftUI
 import Testing
 @testable import VeerApp
+import VeerTestSupport
 
 struct NodeMapLayoutTests {
     @Test func mapAndLegendUseTheMapCardsInsideWidth() {

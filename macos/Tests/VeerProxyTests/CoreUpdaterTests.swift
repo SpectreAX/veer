@@ -3,6 +3,7 @@ import Foundation
 import Testing
 import VeerCore
 @testable import VeerProxy
+import VeerTestSupport
 
 struct CoreUpdaterTests {
     private func answer(tag: String = "v1.19.33", name: String? = nil, url: String? = nil, digest: String? = "sha256:abc") -> Data {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerApp
+import VeerTestSupport
 
 /// When a latency test can start: the group and region buttons are disabled in the same cases, rather
 /// than taking a click that does nothing.

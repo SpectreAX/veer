@@ -40,9 +40,11 @@ let package = Package(
             // build-app.sh puts Sparkle.framework in Contents/Frameworks.
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
-        .testTarget(name: "VeerCoreTests", dependencies: ["VeerCore"]),
-        .testTarget(name: "VeerProxyTests", dependencies: ["VeerProxy"]),
-        .testTarget(name: "VeerUITests", dependencies: ["VeerUI"]),
-        .testTarget(name: "VeerAppTests", dependencies: ["VeerApp"]),
+        /// What every test target shares: the property-testing harness and test-folder cleanup.
+        .target(name: "VeerTestSupport", path: "Tests/VeerTestSupport"),
+        .testTarget(name: "VeerCoreTests", dependencies: ["VeerCore", "VeerTestSupport"]),
+        .testTarget(name: "VeerProxyTests", dependencies: ["VeerProxy", "VeerTestSupport"]),
+        .testTarget(name: "VeerUITests", dependencies: ["VeerUI", "VeerTestSupport"]),
+        .testTarget(name: "VeerAppTests", dependencies: ["VeerApp", "VeerTestSupport"]),
     ]
 )
