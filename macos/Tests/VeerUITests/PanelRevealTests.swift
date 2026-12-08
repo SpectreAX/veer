@@ -21,16 +21,16 @@ import Testing
         let measurement = Measurement()
         let window = host(MeasuringStack(measurement: measurement))
         try await Task.sleep(for: .milliseconds(20))
-        pump(for: 0.05)
+        await pump(for: 0.05)
         #expect(measurement.pageWidths.last == 1080)
         measurement.pageWidths = []
         measurement.panelMinX = []
         measurement.presented = true
         try await Task.sleep(for: .milliseconds(10))
-        pump(for: 0.15)
+        await pump(for: 0.15)
         // Part way, before the spring settles.
         #expect(measurement.pageWidths.contains { $0 > 710 && $0 < 1070 })
-        pump(for: 0.8)
+        await pump(for: 0.8)
         #expect(abs((measurement.pageWidths.last ?? 0) - 700) < 0.5)
         #expect(abs((measurement.panelMinX.last ?? 0) - 700) < 0.5)
         // Pushed in from past the trailing edge: it starts beyond the page's full width and only
@@ -47,7 +47,7 @@ import Testing
         for shown in [true, false, true] {
             measurement.presented = shown
             try await Task.sleep(for: .milliseconds(10))
-            pump(for: 0.8)
+            await pump(for: 0.8)
             #expect(window.frame.width == 1080)
             #expect(abs((measurement.pageWidths.last ?? 0) - (shown ? 700 : 1080)) < 0.5)
         }
@@ -59,15 +59,15 @@ import Testing
         try await Task.sleep(for: .milliseconds(20))
         measurement.presented = true
         try await Task.sleep(for: .milliseconds(10))
-        pump(for: 0.08)
+        await pump(for: 0.08)
         let interrupted = try #require(measurement.pageWidths.last)
         #expect(interrupted < 1080 && interrupted > 700)
         measurement.presented = false
         try await Task.sleep(for: .milliseconds(10))
-        pump(for: 0.03)
+        await pump(for: 0.03)
         // No jump to either end: it carries on from about where it was.
         #expect(abs((measurement.pageWidths.last ?? 0) - interrupted) < 120)
-        pump(for: 0.8)
+        await pump(for: 0.8)
         #expect(abs((measurement.pageWidths.last ?? 0) - 1080) < 0.5)
         _ = window
     }
@@ -105,11 +105,11 @@ import Testing
         measurement.presented = true
         let window = host(MountingStack(measurement: measurement))
         try await Task.sleep(for: .milliseconds(20))
-        pump(for: 0.05)
+        await pump(for: 0.05)
         #expect(measurement.panelMounted)
         measurement.presented = false
         try await Task.sleep(for: .milliseconds(20))
-        pump(for: 0.05)
+        await pump(for: 0.05)
         #expect(!measurement.panelMounted)
         _ = window
     }
@@ -118,15 +118,15 @@ import Testing
         let measurement = Measurement()
         let window = host(KeptStack(measurement: measurement))
         try await Task.sleep(for: .milliseconds(20))
-        pump(for: 0.05)
+        await pump(for: 0.05)
         #expect(measurement.panelMounted)
         #expect(measurement.pageWidths.last == 1080)
         measurement.presented = true
         try await Task.sleep(for: .milliseconds(10))
-        pump(for: 0.8)
+        await pump(for: 0.8)
         measurement.presented = false
         try await Task.sleep(for: .milliseconds(10))
-        pump(for: 0.8)
+        await pump(for: 0.8)
         // Still there after closing: the next opening has nothing to build.
         #expect(measurement.panelMounted)
         #expect(abs((measurement.pageWidths.last ?? 0) - 1080) < 0.5)
@@ -156,15 +156,15 @@ import Testing
         measurement.presented = true
         let window = host(ContentMotionStack(measurement: measurement))
         try await Task.sleep(for: .milliseconds(20))
-        pump(for: 0.05)
+        await pump(for: 0.05)
         measurement.contentItemWidths = []
         measurement.panelItemWidths = []
         withAnimation(.linear(duration: 0.25)) { measurement.itemWidth = 160 }
         try await Task.sleep(for: .milliseconds(10))
-        pump(for: 0.15)
+        await pump(for: 0.15)
         #expect(measurement.contentAnimationReceived)
         #expect(measurement.panelAnimationReceived)
-        pump(for: 0.25)
+        await pump(for: 0.25)
         #expect(abs((measurement.contentItemWidths.last ?? 0) - 160) < 0.5)
         #expect(abs((measurement.panelItemWidths.last ?? 0) - 160) < 0.5)
         _ = window
@@ -230,5 +230,16 @@ import Testing
         return window
     }
 
-    private func pump(for duration: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(duration)) }
+    /// Runs the main run loop for `duration` in short slices and gives the main actor to other suites
+    /// between them. Run in one piece, it held the main actor through every spring this suite waits
+    /// out, about 6.6 s, and the main-actor tests running alongside waited with it.
+    private func pump(for duration: TimeInterval) async {
+        let end = Date().addingTimeInterval(duration)
+        while Date() < end {
+            runLoop(until: min(end, Date().addingTimeInterval(0.01)))
+            await Task.yield()
+        }
+    }
+
+    private func runLoop(until date: Date) { RunLoop.main.run(until: date) }
 }

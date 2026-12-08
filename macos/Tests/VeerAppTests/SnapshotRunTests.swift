@@ -14,6 +14,7 @@ struct SnapshotRunTests {
     @MainActor @Test func aSnapshotRunBuildsTheAppsStoresOnThrowawayData() {
         let environment = ["VEER_SNAPSHOT_DIR": "/tmp/x"]
         let store = AppDelegate.makeStore(environment)
+        defer { TestFiles.remove(store.paths.root) }
         let agent = AppDelegate.makeAgent(proxy: store, environment)
         let real = VeerPaths().root.standardizedFileURL.path
         let temporary = FileManager.default.temporaryDirectory.standardizedFileURL.path

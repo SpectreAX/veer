@@ -90,7 +90,7 @@ struct ProfileSwitchTests {
         let second = Profile(name: "B", isSubscription: false, nodeCount: bNames.count)
         try profiles.save(first, text: aText)
         try profiles.save(second, text: bText)
-        let defaults = UserDefaults(suiteName: "veer-switch-\(UUID().uuidString)")!
+        let defaults = TestFiles.defaults(in: root)
         defaults.set(false, forKey: "showExitIP")
         defaults.set(first.id.uuidString, forKey: "activeProfile")
         let binary = URL(fileURLWithPath: ProcessInfo.processInfo.environment["VEER_MIHOMO_BIN"]!)
@@ -203,7 +203,7 @@ struct ProfileSwitchTests {
     static func tearDown(_ rig: Rig) {
         rig.store.stop()
         for node in rig.nodes { node.stop() }
-        try? FileManager.default.removeItem(at: rig.store.paths.root)
+        TestFiles.remove(rig.store.paths.root)
     }
 
     /// Every node of the running profile got a real result: measured, or (for the dead one) a failure.

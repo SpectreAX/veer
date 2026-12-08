@@ -8,6 +8,7 @@ import VeerProxy
 @MainActor struct AgentGeodataTests {
     @Test func theAgentsValidatorUsesItsStoresCoreFolder() throws {
         let proxy = SnapshotRunner.sample()
+        defer { TestFiles.remove(proxy.paths.root) }
         let agent = AgentStore(proxy: proxy, persist: false)
         let validator = try #require(agent.engine.validator as? MihomoValidator)
         #expect(validator.geodata == proxy.paths.core)

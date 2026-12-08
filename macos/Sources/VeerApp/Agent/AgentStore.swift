@@ -99,6 +99,8 @@ final class AgentStore {
     @ObservationIgnored private var documentCache: [(text: String, document: ConfigDocument)] = []
     @ObservationIgnored private let saveQueue = DispatchQueue(label: "veer.thread-save", qos: .utility)
     @ObservationIgnored private var saveWork: [UUID: DispatchWorkItem] = [:]
+    /// False for snapshots and tests: conversations are neither loaded from nor saved to disk.
+    @ObservationIgnored private let persist: Bool
     @ObservationIgnored private var toastWork: DispatchWorkItem?
     /// Files and images waiting in the composer.
     var pendingAttachments: [ChatAttachment] = []
@@ -114,6 +116,7 @@ final class AgentStore {
     init(proxy: ProxyStore, keyStore: KeyStoring? = nil, engine: EditorEngine? = nil, defaults: UserDefaults = .standard, persist: Bool = true,
          modelClient: AIClient = AIClient()) {
         self.proxy = proxy
+        self.persist = persist
         sessionStore = SessionStore(directory: proxy.paths.threads)
         self.keyStore = keyStore ?? proxy.profileStore.secrets
         let geo = GeoDataStore.shared
@@ -1158,6 +1161,7 @@ final class AgentStore {
     // MARK: Persistence & feedback
 
     private func scheduleSave(_ session: Session, immediately: Bool = false) {
+        guard persist else { return }
         saveWork[session.id]?.cancel()
         let store = sessionStore, queue = saveQueue
         let work = DispatchWorkItem { queue.async { try? store.save(session) } }
@@ -1166,6 +1170,7 @@ final class AgentStore {
     }
 
     func flush() {
+        guard persist else { return }
         for work in saveWork.values { work.cancel() }
         let store = sessionStore, snapshot = sessions
         saveQueue.sync { for session in snapshot { try? store.save(session) } }

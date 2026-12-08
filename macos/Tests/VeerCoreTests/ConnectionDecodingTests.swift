@@ -48,6 +48,7 @@ struct GeodataLinkTests {
         let target = fm.temporaryDirectory.appendingPathComponent("veer-geo-target-\(UUID().uuidString)")
         try fm.createDirectory(at: source.appendingPathComponent("rules"), withIntermediateDirectories: true)
         try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        defer { for folder in [source, target] { try? fm.removeItem(at: folder) } }
         for name in ["GeoSite.dat", "geoip.metadb", "ASN.mmdb", "runtime.yaml", "cache.db"] {
             try Data("x".utf8).write(to: source.appendingPathComponent(name))
         }

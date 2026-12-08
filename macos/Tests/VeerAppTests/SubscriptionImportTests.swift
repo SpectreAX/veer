@@ -47,7 +47,7 @@ struct SubscriptionImportTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("veer-import-\(UUID().uuidString)")
         let paths = VeerPaths(root: root)
         try paths.prepare()
-        let defaults = UserDefaults(suiteName: "veer-import-\(UUID().uuidString)")!
+        let defaults = TestFiles.defaults(in: root)
         return ProxyStore(paths: paths, systemProxy: SystemProxy(runner: { _ in throw EditorError("System proxy forbidden in tests") }),
                           binary: nil, defaults: defaults)
     }
@@ -68,7 +68,7 @@ struct SubscriptionImportTests {
         try await server.start()
         defer { server.listener.cancel() }
         let store = try Self.store()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         // A token in the query, and parameters in an order that must not be changed.
         let link = "http://127.0.0.1:\(server.port)/api/sub?token=AbC123&flag=meta&b=2&a=1"
         try await Self.importLink(link, into: store)
@@ -96,7 +96,7 @@ struct SubscriptionImportTests {
 
     @Test func existingCopiesOfOneLinkMergeOnlyWhereNothingOfTheUsersIsLost() throws {
         let store = try Self.store()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let link = try #require(URL(string: "https://sub.example.com/s?token=x"))
         var copies: [Profile] = []
         for (index, name) in ["Old", "Edited", "Newest"].enumerated() {
@@ -141,7 +141,7 @@ struct SubscriptionImportTests {
     }
 
     private func agentWithRuntimeHistory(in profile: Profile, store: ProxyStore) throws -> AgentStore {
-        let defaults = try #require(UserDefaults(suiteName: "veer-merge-agent-\(UUID().uuidString)"))
+        let defaults = TestFiles.defaults(in: store.paths.root, "agent")
         let agent = AgentStore(proxy: store, defaults: defaults, persist: false)
         var session = Session(title: profile.name, source: .sample, text: try store.profileStore.text(of: profile.id))
         session.profileID = profile.id
@@ -157,7 +157,7 @@ struct SubscriptionImportTests {
 
     @Test func anOldMergeConfirmationCannotRemoveAProfileWithADifferentLink() throws {
         let store = try Self.store()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let link = try #require(URL(string: "https://sub.example.invalid/first"))
         let first = Profile(name: "In use", isSubscription: true, nodeCount: 2)
         let copy = Profile(name: "Copy", isSubscription: true, nodeCount: 2)
@@ -179,7 +179,7 @@ struct SubscriptionImportTests {
 
     @Test func multipleMergesCanRestoreTogetherAndKeepFailuresForRetry() throws {
         let store = try Self.store()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         for group in ["first", "second"] {
             let link = try #require(URL(string: "https://sub.example.invalid/\(group)"))
             for name in [group, "\(group) copy"] {
@@ -218,7 +218,7 @@ struct SubscriptionImportTests {
 
     @Test func mergingProtectsUnreadableRoutingAndKeepsAllFilesIfTheIndexCannotBeWritten() throws {
         let store = try Self.store()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let link = try #require(URL(string: "https://sub.example.invalid/group"))
         let profiles = ["Current", "Copy", "Unreadable"].map { Profile(name: $0, isSubscription: true, nodeCount: 2) }
         for profile in profiles {
@@ -247,7 +247,7 @@ struct SubscriptionImportTests {
 
     @Test func aLateUpdateDoesNotRecreateADeletedProfile() async throws {
         let store = try Self.store()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let profile = Profile(name: "Deleted", isSubscription: true, nodeCount: 2)
         try store.profileStore.save(profile, text: Self.subscription(nodes: 2))
         store.profiles = store.profileStore.loadAll()

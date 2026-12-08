@@ -7,7 +7,7 @@ import Testing
 @MainActor struct LatencyAvailabilityTests {
     @Test func aTestStartsOnlyWhenItCouldRun() throws {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let group = LatencyScope.group("节点选择"), region = LatencyScope.region("JP")
         #expect(store.canStartLatencyTest(group) && store.canStartLatencyTest(region))
 

@@ -530,7 +530,9 @@ struct SubscriptionExtrasTests {
     }
 
     @Test func eachAlertGoesOutOnceUntilItClears() {
-        let defaults = UserDefaults(suiteName: "veer-alerts-\(UUID().uuidString)")!
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("veer-alerts-\(UUID().uuidString)")
+        let defaults = TestFiles.defaults(in: root)
+        defer { TestFiles.remove(root) }
         let ledger = UsageAlertLedger(defaults: defaults)
         var profile = Profile(name: "p", isSubscription: true, nodeCount: 1, usage: SubscriptionUsage(upload: 0, download: 95 * Self.gb, total: 100 * Self.gb))
         #expect(ledger.take(for: profile) == [.traffic])
@@ -627,11 +629,12 @@ struct BackupTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("veer-backup-test-\(UUID().uuidString)")
         let paths = VeerPaths(root: root)
         let secrets = FileKeyStore(url: paths.secrets)
-        return (paths, UserDefaults(suiteName: "veer-backup-\(UUID().uuidString)")!, ProfileStore(paths: paths, secrets: secrets), secrets)
+        return (paths, TestFiles.defaults(in: root), ProfileStore(paths: paths, secrets: secrets), secrets)
     }
 
     @Test func roundTripKeepsProfilesAndSettingsButNeverKeys() throws {
         let (paths, defaults, profiles, secrets) = Self.fresh()
+        defer { TestFiles.remove(paths.root) }
         let profile = Profile(name: "机场", isSubscription: true, nodeCount: 1)
         try profiles.save(profile, text: RuleTemplateTests.profile)
         try profiles.setSubscriptionURL(URL(string: "https://sub.example.invalid/token-123")!, for: profile.id)
@@ -643,6 +646,7 @@ struct BackupTests {
         let zip = paths.root.appendingPathComponent("b.zip")
         try Backup.make(paths: paths, defaults: defaults, profileStore: profiles, includeLinks: false, appVersion: "1.0", to: zip)
         let (target, targetDefaults, targetProfiles, _) = Self.fresh()
+        defer { TestFiles.remove(target.root) }
         let opened = try Backup.open(zip)
         // Every unpacked file, read as text: no key, no link, no secrets file.
         let files = FileManager.default.enumerator(at: opened.folder, includingPropertiesForKeys: nil)!.compactMap { $0 as? URL }
@@ -660,12 +664,14 @@ struct BackupTests {
 
     @Test func linksComeBackOnlyWhenIncluded() throws {
         let (paths, defaults, profiles, _) = Self.fresh()
+        defer { TestFiles.remove(paths.root) }
         let profile = Profile(name: "机场", isSubscription: true, nodeCount: 1)
         try profiles.save(profile, text: RuleTemplateTests.profile)
         try profiles.setSubscriptionURL(URL(string: "https://sub.example.invalid/token-123")!, for: profile.id)
         let zip = paths.root.appendingPathComponent("b.zip")
         try Backup.make(paths: paths, defaults: defaults, profileStore: profiles, includeLinks: true, appVersion: "1.0", to: zip)
         let (target, targetDefaults, targetProfiles, _) = Self.fresh()
+        defer { TestFiles.remove(target.root) }
         let opened = try Backup.open(zip)
         try Backup.restore(from: opened.folder, paths: target, defaults: targetDefaults, profileStore: targetProfiles)
         #expect(targetProfiles.subscriptionURL(of: profile.id)?.absoluteString == "https://sub.example.invalid/token-123")
@@ -673,6 +679,7 @@ struct BackupTests {
 
     @Test func otherZipsAreRefused() throws {
         let (paths, _, _, _) = Self.fresh()
+        defer { TestFiles.remove(paths.root) }
         try paths.prepare()
         let folder = paths.root.appendingPathComponent("x")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -8,6 +8,7 @@ import VeerProxy
 @MainActor struct AgentAttachmentTests {
     @Test func returnDoesNotSendWhileAttachmentsAreLoading() {
         let proxy = SnapshotRunner.sample()
+        defer { TestFiles.remove(proxy.paths.root) }
         let agent = AgentStore(proxy: proxy, persist: false)
         agent.composerText = "example.com 走直连"
         agent.loadingAttachments = 1
@@ -48,16 +49,14 @@ import VeerProxy
           - DOMAIN-SUFFIX,mini4k.net,mini4k
           - MATCH,DIRECT
         """)
-        let suite = "veer-agent-test-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = TestFiles.defaults(in: folder)
         let binary = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["VEER_MIHOMO_BIN"]))
         // No real network service changes are possible, even if a later regression requests one.
         let proxy = ProxyStore(paths: paths, systemProxy: SystemProxy(runner: { _ in throw EditorError("System proxy forbidden in tests") }),
                                binary: binary, defaults: defaults)
         defer {
             proxy.stop()
-            defaults.removePersistentDomain(forName: suite)
-            try? FileManager.default.removeItem(at: folder)
+            TestFiles.remove(folder)
         }
         proxy.settings.mixedPort = try #require(Ports.free())
         proxy.settings.tun = false
@@ -129,9 +128,7 @@ import VeerProxy
         let secondText = try proxy.profileStore.text(of: rig.second.id)
         try proxy.profileStore.save(rig.second, text: "mode: global\n" + secondText)
         let transport = GatedTransport(answer: #"{"runtime":{"actions":[{"kind":"mode","mode":"direct"}]}}"#)
-        let suite = "veer-agent-runtime-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = TestFiles.defaults(in: proxy.paths.root, "agent")
         let agent = AgentStore(proxy: proxy, engine: EditorEngine(ai: AIClient(transport: transport)), defaults: defaults, persist: false)
         agent.settings = AISettings(provider: .ollama, model: "fixture-model")
         agent.useAI = true

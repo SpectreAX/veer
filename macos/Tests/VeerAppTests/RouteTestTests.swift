@@ -19,6 +19,7 @@ import VeerCore
 
     @Test func theExitFollowsEachGroupsChoiceToANode() {
         let store = SnapshotRunner.running()
+        defer { TestFiles.remove(store.paths.root) }
         store.groups = [
             ProxyStore.Group(name: "Proxy", type: "Selector", now: "Auto", members: []),
             ProxyStore.Group(name: "Auto", type: "URLTest", now: "HK 01", members: []),
@@ -31,6 +32,7 @@ import VeerCore
 
     @Test func checksTheProfileTheCoreRuns() async throws {
         let store = SnapshotRunner.running(page: .route, config: SnapshotRunner.routeSampleConfig)
+        defer { TestFiles.remove(store.paths.root) }
         let source = try await store.routeTestSource(fallback: nil)
         let trace = RouteTracer.trace(RouteQuery("api.github.com", port: 443, network: .tcp)!, rules: source.rules, data: source.data)
         #expect(trace.hit?.rule == "DOMAIN-SUFFIX,github.com,节点选择" && trace.certain)

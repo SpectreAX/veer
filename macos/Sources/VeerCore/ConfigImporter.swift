@@ -138,7 +138,13 @@ public enum ConfigImporter {
         }
     }
 
+    /// The most nodes a generated config may have.
+    static let maxNodes = 2500
+    static var tooManyNodes: EditorError { EditorError(String(localized: "节点超过 2500 个，请先缩小订阅范围。")) }
+
     static func links(_ text: String, format: Format) throws -> Detected {
+        // Reading 10,000 links takes a few hundred milliseconds only to be refused below.
+        guard ShareLinkParser.linkCount(text) <= maxNodes else { throw tooManyNodes }
         let parsed = ShareLinkParser.parse(text)
         guard !parsed.proxies.isEmpty else {
             let schemes = parsed.skipped.keys.sorted().joined(separator: "、")
@@ -249,7 +255,7 @@ public enum ConfigImporter {
             proxyNames.append(name)
         }
         guard !proxyNames.isEmpty else { throw EditorError(String(localized: "没有找到有效的节点（每个节点需要 name、type 和 server）。")) }
-        guard proxyNames.count <= 2500 else { throw EditorError(String(localized: "节点超过 2500 个，请先缩小订阅范围。")) }
+        guard proxyNames.count <= maxNodes else { throw tooManyNodes }
 
         var regionGroups: [(String, [String])] = []
         for region in Region.allCases where region != .unknown {

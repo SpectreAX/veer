@@ -40,8 +40,15 @@ struct RealControllerTests {
             if (try? await controller.version()) != nil { return (controller, process) }
             try await Task.sleep(for: .milliseconds(100))
         }
-        process.terminate()
+        stop(process)
         throw EditorError("core did not start")
+    }
+
+    /// Stops a core from `start` and removes its folder.
+    static func stop(_ process: Process) {
+        process.terminate()
+        process.waitUntilExit()
+        if let folder = process.arguments?.last { try? FileManager.default.removeItem(atPath: folder) }
     }
 
     static let draft = try! ConfigDocument.parse(draftText)
@@ -49,7 +56,7 @@ struct RealControllerTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VEER_MIHOMO_RULES_BIN"] != nil))
     func rulesOnlyUpdateTakesEffectAndRestores() async throws {
         let (controller, process) = try await Self.start(ProcessInfo.processInfo.environment["VEER_MIHOMO_RULES_BIN"]!)
-        defer { process.terminate() }
+        defer { Self.stop(process) }
         #expect(try await controller.supportsRuleUpdate())
         let names = try await controller.proxyNames()
         #expect(MihomoController.missingTargets(in: Self.draft, running: names).isEmpty)
@@ -67,7 +74,7 @@ struct RealControllerTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VEER_MIHOMO_BIN"] != nil))
     func aReleaseCoreTakesTheWholeConfigAndRestores() async throws {
         let (controller, process) = try await Self.start(ProcessInfo.processInfo.environment["VEER_MIHOMO_BIN"]!)
-        defer { process.terminate() }
+        defer { Self.stop(process) }
         #expect(try await controller.supportsRuleUpdate() == false)
         try await controller.apply(Self.draftText, mode: .config)
         #expect(MihomoController.matches(try await controller.rules(), draft: Self.draft))
