@@ -126,7 +126,7 @@ struct DNSView: View {
     /// The servers the active config names that can be asked from here.
     private var configured: [(text: String, endpoint: DNSEndpoint)] {
         guard let text = store.effective?.text else { return [] }
-        return DNSServer.configured(in: text).compactMap { server in DNSEndpoint(server).map { (server, $0) } }
+        return DNSEndpoint.configured(in: text).compactMap { server in DNSEndpoint(server).map { (server, $0) } }
     }
 
     private var endpoint: DNSEndpoint? {

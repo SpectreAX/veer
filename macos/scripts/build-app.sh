@@ -13,10 +13,15 @@ if [[ ! -x "$core" ]]; then
   exit 1
 fi
 lipo -verify_arch "$(uname -m)" "$core"
-swift build -c release --product Veer
+if [[ "${VEER_SNAPSHOTS:-0}" == "1" ]]; then
+  swift build -c release -Xswiftc -DVEER_SNAPSHOTS --product Veer
+  app="${VEER_APP_OUT:-$PWD/dist/VeerSnapshots.app}"
+else
+  swift build -c release --product Veer
+  app="${VEER_APP_OUT:-$PWD/dist/Veer.app}"
+fi
 swift build -c release --product VeerHelper
 bin_dir="$(swift build -c release --show-bin-path)"
-app="$PWD/dist/Veer.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/bin" "$app/Contents/Resources/licenses" "$app/Contents/Frameworks" \
   "$app/Contents/Library/LaunchServices" "$app/Contents/Library/LaunchDaemons"
@@ -60,6 +65,10 @@ PLIST
 internal="$(find "$app" \( -iname 'CLAUDE*.md' -o -iname 'AGENTS.md' -o -name '.claude' -o -name '.git' -o -name '.cursor' \) -print -quit)"
 if [[ -n "$internal" ]]; then
   print -u2 "内部文件进了安装包，已停止：$internal"
+  exit 1
+fi
+if [[ "${VEER_SNAPSHOTS:-0}" != "1" ]] && strings "$app/Contents/MacOS/Veer" | grep -q VEER_SNAPSHOT_DIR; then
+  print -u2 "快照代码进了正式安装包，已停止：$app"
   exit 1
 fi
 # The helper accepts only callers and cores signed by its own team, so everything is signed

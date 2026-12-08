@@ -29,18 +29,6 @@ struct PortsTests {
         }
     }
 
-    #if os(macOS)
-    /// The short-lived core that counts rule sets picks its controller port the same way.
-    @Test func theRuleSetCounterPicksOutsideTheEphemeralRange() throws {
-        let ephemeral = try Self.ephemeralRange()
-        for _ in 0..<20 {
-            let port = try RuleSetCounter.freePort()
-            #expect(!ephemeral.contains(port), "\(port) is in the ephemeral range \(ephemeral)")
-            #expect(Ports.reserved.contains(port))
-        }
-    }
-    #endif
-
     /// The one check of a Mihomo log for a port another program holds, shared by the app's start
     /// and the rule-set counter.
     @Test func onlyTheBindErrorForThatPortCounts() {

@@ -674,10 +674,4 @@ private struct MapNodeCard: View {
 /// The node map's width rules, chosen from the width the page has or is going to.
 nonisolated enum NodeMapLayout {
     static let regionCardWidth: CGFloat = 220
-
-    /// The map card's inside, where the map and its legend are, on a page this wide: less the
-    /// page's 24 pt margins and the card's 16 pt padding on each side.
-    static func cardInsideWidth(pageWidth: CGFloat) -> CGFloat {
-        max(0, pageWidth - 2 * Spacing.xl - 2 * Spacing.lg)
-    }
 }

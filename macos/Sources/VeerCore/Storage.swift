@@ -50,10 +50,6 @@ public struct SessionStore: Sendable {
     public func delete(_ id: UUID) {
         try? FileManager.default.removeItem(at: directory.appendingPathComponent("\(id.uuidString).json"))
     }
-
-    public func deleteAll() {
-        for session in loadAll() { delete(session.id) }
-    }
 }
 
 /// API keys, one per AI service (`AIProvider.rawValue`).

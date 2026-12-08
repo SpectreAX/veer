@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// Regression set for the AI path: real instructions against `SampleConfig`, sent to a real model.
 /// Costs money, so it only runs with `VEER_AI_EVAL=1`; see docs/AI_EVAL.md.

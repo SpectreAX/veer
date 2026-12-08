@@ -196,13 +196,29 @@ struct ParserPropertyTests {
     @Test func theLocatorAgreesWithItsReference() {
         let english = Locale(identifier: "en"), chinese = Locale(identifier: "zh-Hans")
         var fragments = [" ", "-", "|", "_", "[", "]", "01", "IPLC", "中转", "专线", "x2", "0.5x", "BGP", "→", "🇦", "🇺", "us", "uk", "hk"]
-        for place in NodeLocator.allPlaces {
+        for place in NodeLocator.places {
             fragments += [place.code, place.flag, place.code.lowercased()]
             fragments += [english, chinese].compactMap { $0.localizedString(forRegionCode: place.code) }
         }
         let failure = Property.forAll(Gen<String>.joined(fragments, count: 1 ... 5), count: 2000, shrink: Property.dropOneCharacter) { name in
             let fast = NodeLocator.locate(name), reference = NodeLocator.locateOneByOne(name)
             return fast == reference ? nil : "locate \(fast ?? "nil"), reference \(reference ?? "nil")"
+        }
+        #expect(failure == nil, "\(failure.map(String.init(describing:)) ?? "")")
+    }
+
+    /// AI region grouping and map placement always agree on the exit a name points at (audit 4.3.3).
+    @Test func regionInferenceAgreesWithMapLocator() {
+        let english = Locale(identifier: "en"), chinese = Locale(identifier: "zh-Hans")
+        var fragments = [" ", "-", "|", "_", "North Korea", "朝鲜", "韩国", "Korea", "KP", "KR", "AM", "🇱🇰", "HK"]
+        for place in NodeLocator.places {
+            fragments += [place.code, place.flag, place.code.lowercased()]
+            fragments += [english, chinese].compactMap { $0.localizedString(forRegionCode: place.code) }
+        }
+        let failure = Property.forAll(Gen<String>.joined(fragments, count: 1 ... 5), count: 2000, shrink: Property.dropOneCharacter) { name in
+            let expected = NodeLocator.locate(name).flatMap(Region.init(rawValue:)) ?? .unknown
+            let actual = Region.infer(from: name)
+            return actual == expected ? nil : "region \(actual) vs locator \(expected) for \(name)"
         }
         #expect(failure == nil, "\(failure.map(String.init(describing:)) ?? "")")
     }

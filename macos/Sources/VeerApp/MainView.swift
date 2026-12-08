@@ -535,16 +535,6 @@ private struct WindowDragArea: NSViewRepresentable {
     func updateNSView(_ view: Area, context: Context) {}
 }
 
-/// A page that later steps fill in.
-struct ComingLaterView: View {
-    let page: Page
-    let message: String
-
-    var body: some View {
-        StateView(symbol: page.symbol, title: String(localized: "“\(page.title)”页即将推出"), message: message)
-    }
-}
-
 /// The one primary action: start or stop the core. One button whatever the phase, so its hover and
 /// press survive a change and only the symbol moves.
 struct StartStopButton: View {

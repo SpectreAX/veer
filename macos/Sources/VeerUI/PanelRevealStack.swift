@@ -228,8 +228,3 @@ extension EnvironmentValues {
     /// keyboard then: a closed panel stays built beneath the page.
     @Entry public var panelConcealed = false
 }
-
-public enum PanelSplitMetrics {
-    /// The saved width when it is in range, else the original default.
-    public static func width(_ saved: Double) -> CGFloat { (320...520).contains(saved) ? saved : 380 }
-}

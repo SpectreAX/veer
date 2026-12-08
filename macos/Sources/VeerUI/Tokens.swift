@@ -30,10 +30,8 @@ nonisolated public enum Metrics {
     /// An icon-only button's target: the HIG's default control size on macOS (28 × 28 pt).
     public static let iconTarget: CGFloat = 28
     public static let sidebarWidth: CGFloat = 240
-    public static let inspectorWidth: CGFloat = 360
     public static let minWindow = CGSize(width: 860, height: 560)
     public static let defaultWindow = CGSize(width: 1080, height: 720)
-    public static let compactBreakpoint: CGFloat = 1100
     /// Below this the page title leaves the profile's name less room beside the toolbar.
     public static let roomyTitleWidth: CGFloat = 960
     public static let attachmentWidth: CGFloat = 220
@@ -114,37 +112,12 @@ public extension Color {
 
     static let surface = Color(nsColor: .windowBackgroundColor)
     static let surfaceRaised = Color(nsColor: .controlBackgroundColor)
-    static let surfaceSunken = Color(nsColor: .underPageBackgroundColor)
     static let separatorLine = Color(nsColor: .separatorColor)
     static let codeBackground = Color(nsColor: .textBackgroundColor)
     static let diffAdded = Color.veerAccent.opacity(0.13)
     /// Quiet fill that sets secondary text (model reasoning) apart from the white page.
     static let subtleFill = Color.primary.opacity(0.05)
     static let diffRemoved = Color(nsColor: .systemRed).opacity(0.11)
-}
-
-nonisolated /// Categorical chart colors in fixed order (never cycled), validated for adjacent-pair CVD
-/// separation on light (#ffffff) and dark (#1e1e1e) surfaces. Light slots 3–5 sit below 3:1
-/// contrast, so every chart shows a legend with exact counts. A 7th category folds into 其他.
-public enum ChartPalette {
-    public static let slots: [(light: UInt32, dark: UInt32)] = [
-        (0x2a78d6, 0x3987e5), (0xeb6834, 0xd95926), (0x1baf7a, 0x199e70),
-        (0xeda100, 0xc98500), (0xe87ba4, 0xd55181), (0x008300, 0x008300),
-    ]
-    public static let maxSlots = 6
-
-    public static func color(_ index: Int) -> Color {
-        let slot = slots[index % slots.count]
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            // Increase Contrast's dark appearance takes the dark slot rather than falling back to the light one.
-            let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
-            let hex = match == .darkAqua || match == .accessibilityHighContrastDarkAqua ? slot.dark : slot.light
-            return NSColor(srgbRed: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255, blue: CGFloat(hex & 0xff) / 255, alpha: 1)
-        })
-    }
-
-    /// Neutral for the folded "其他" bucket: not a categorical hue.
-    public static let other = Color(nsColor: .systemGray)
 }
 
 public enum Typography {

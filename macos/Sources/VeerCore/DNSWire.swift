@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Yams
 
 /// A record type the DNS tool can ask for. Each one listed here is parsed into readable text, not
 /// shown as bytes.
@@ -94,6 +95,25 @@ public struct DNSEndpoint: Sendable, Hashable {
         }
         guard !host.isEmpty, host.range(of: #"^[A-Za-z0-9.:-]+$"#, options: .regularExpression) != nil else { return nil }
         return (host, port)
+    }
+
+    /// DNS servers named in a config's `dns` section, in order, without duplicates.
+    public static func configured(in configText: String) -> [String] {
+        guard let root = (try? Yams.load(yaml: configText)) as? [String: Any], let dns = root["dns"] as? [String: Any] else { return [] }
+        var servers: [String] = []
+        func add(_ value: Any?) {
+            if let text = value as? String {
+                for part in text.split(separator: ",") {
+                    let server = part.trimmingCharacters(in: .whitespaces)
+                    if !server.isEmpty, !servers.contains(server) { servers.append(server) }
+                }
+            } else if let list = value as? [Any] {
+                list.forEach { add($0) }
+            }
+        }
+        for key in ["nameserver", "default-nameserver", "proxy-server-nameserver", "direct-nameserver", "fallback"] { add(dns[key]) }
+        if let policy = dns["nameserver-policy"] as? [String: Any] { policy.keys.sorted().forEach { add(policy[$0]) } }
+        return servers
     }
 }
 
@@ -402,6 +422,7 @@ public struct DNSExchange: Sendable, Hashable {
 /// transport takes the same path: from this Mac to the server, through the tunnel only when TUN
 /// mode has taken over all traffic.
 public struct DNSClient: Sendable {
+    public static let defaultDoH = DNSEndpoint("https://dns.alidns.com/dns-query")!
     public var timeout: TimeInterval
 
     public init(timeout: TimeInterval = 5) { self.timeout = timeout }
@@ -415,7 +436,7 @@ public struct DNSClient: Sendable {
         var reply: Data
         switch endpoint.transport {
         case .udp:
-            reply = try await DNSResolver.udp(message, host: endpoint.host, port: endpoint.port, timeout: timeout)
+            reply = try await Self.udp(message, host: endpoint.host, port: endpoint.port, timeout: timeout)
             if (try? DNSWire.parse([UInt8](reply)))?.truncated == true {
                 reply = try await Self.stream(message, host: endpoint.host, port: endpoint.port, tls: false, timeout: timeout)
                 transport = .tcp
@@ -441,8 +462,74 @@ public struct DNSClient: Sendable {
             throw EditorError(String(localized: "系统 DNS 只返回地址（A 和 AAAA），其他记录请选择一个 DNS 服务器。"))
         }
         let name = try DNSWire.queryName(text, type: type)
-        let (status, answers) = try await DNSResolver.system(name, type: type == .ipv6 ? .aaaa : .a)
-        return SystemAnswer(name: name, status: status, addresses: answers.map(\.data))
+        let (status, addresses) = try await resolveSystem(name, ipv6: type == .ipv6)
+        return SystemAnswer(name: name, status: status, addresses: addresses)
+    }
+
+    private static func resolveSystem(_ name: String, ipv6: Bool) async throws -> (String, [String]) {
+        try await Task.detached(priority: .userInitiated) {
+            var hints = addrinfo()
+            hints.ai_family = ipv6 ? AF_INET6 : AF_INET
+            hints.ai_socktype = SOCK_STREAM
+            var list: UnsafeMutablePointer<addrinfo>?
+            let code = getaddrinfo(name, nil, &hints, &list)
+            defer { if let list { freeaddrinfo(list) } }
+            if code == EAI_NONAME || code == EAI_NODATA { return ("NXDOMAIN", []) }
+            guard code == 0 else { throw EditorError(String(localized: "系统 DNS 解析失败：\(String(cString: gai_strerror(code)))")) }
+            var addresses: [String] = []
+            for entry in sequence(first: list, next: { $0?.pointee.ai_next }).compactMap({ $0 }) {
+                if let ip = addressText(entry.pointee), !addresses.contains(ip) { addresses.append(ip) }
+            }
+            return ("NOERROR", addresses)
+        }.value
+    }
+
+    private static func addressText(_ info: addrinfo) -> String? {
+        guard let address = info.ai_addr else { return nil }
+        if info.ai_family == AF_INET {
+            let bytes = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { pointer in
+                withUnsafeBytes(of: pointer.pointee.sin_addr) { Array($0) }
+            }
+            return IPAddr(bytes: bytes).description
+        }
+        if info.ai_family == AF_INET6 {
+            let bytes = address.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { pointer in
+                withUnsafeBytes(of: pointer.pointee.sin6_addr) { Array($0) }
+            }
+            return IPAddr(bytes: bytes).description
+        }
+        return nil
+    }
+
+    static func udp(_ message: Data, host: String, port: UInt16, timeout: TimeInterval = 5) async throws -> Data {
+        guard let endpointPort = NWEndpoint.Port(rawValue: port) else { throw EditorError(String(localized: "端口无效。")) }
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: endpointPort, using: .udp)
+        let queue = DispatchQueue(label: "veer.dns-udp")
+        let finish = Once<Result<Data, Error>>()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+                finish.setHandler { result in
+                    connection.cancel()
+                    continuation.resume(with: result)
+                }
+                connection.stateUpdateHandler = { state in
+                    if case .ready = state {
+                        connection.send(content: message, completion: .contentProcessed { if let error = $0 { finish.fire(.failure(error)) } })
+                        connection.receiveMessage { data, _, _, error in
+                            finish.fire(data.map(Result.success) ?? .failure(error ?? Self.silent))
+                        }
+                    } else if case .failed(let error) = state {
+                        finish.fire(.failure(error))
+                    }
+                }
+                connection.start(queue: queue)
+                queue.asyncAfter(deadline: .now() + timeout) {
+                    finish.fire(.failure(EditorError(String(localized: "DNS 服务器 \(timeout.formatted()) 秒内没有回应。"))))
+                }
+            }
+        } onCancel: {
+            finish.fire(.failure(CancellationError()))
+        }
     }
 
     public struct SystemAnswer: Sendable, Hashable {
@@ -508,5 +595,32 @@ public struct DNSClient: Sendable {
         } onCancel: {
             finish.fire(.failure(CancellationError()))
         }
+    }
+}
+
+/// Delivers the first result only, also when it arrives before the handler is set.
+final class Once<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+    private var pending: Value?
+    private var handler: ((Value) -> Void)?
+
+    func setHandler(_ handler: @escaping (Value) -> Void) {
+        let early: Value? = lock.withLock {
+            if fired, let pending { self.pending = nil; return pending }
+            self.handler = handler
+            return nil
+        }
+        if let early { handler(early) }
+    }
+
+    func fire(_ value: Value) {
+        let handler: ((Value) -> Void)? = lock.withLock {
+            guard !fired else { return nil }
+            fired = true
+            if self.handler == nil { pending = value }
+            return self.handler
+        }
+        handler?(value)
     }
 }

@@ -9,7 +9,7 @@ struct LocalizationTests {
     /// Interface code; sample data in the snapshot runner is not interface text.
     static let sources = ["Sources/VeerApp", "Sources/VeerProxy", "Sources/VeerUI", "Sources/VeerCore"]
     /// What the AI reads (prompt, anonymized config) and sample data stay Chinese.
-    static let skipped: Set<String> = ["SnapshotRunner.swift", "SystemPrompt.swift", "AnonymizedConfig.swift", "Anonymizer.swift", "SampleConfig.swift"]
+    static let skipped: Set<String> = ["SnapshotRunner.swift", "SystemPrompt.swift", "AnonymizedConfig.swift", "Anonymizer.swift"]
 
     static func table(_ language: String) throws -> [String: String] {
         let url = root.appendingPathComponent("Resources/Localization/\(language).lproj/Localizable.strings")

@@ -70,7 +70,6 @@ import VeerUI
         for width in stride(from: 500.0, through: 700.0, by: 10) {
             let arrangement = OverviewArrangement(width: width)
             #expect(arrangement.stacksRows)
-            #expect(!arrangement.stacksPairs)
         }
         for width in stride(from: 800.0, through: 1080.0, by: 10) {
             #expect(OverviewArrangement(width: width) == .columns)

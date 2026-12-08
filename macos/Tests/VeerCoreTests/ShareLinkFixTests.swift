@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// Links whose fields used to be dropped or mistyped, so the node loaded but could not connect.
 /// Placeholder credentials, .invalid hosts and TEST-NET addresses only.

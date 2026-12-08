@@ -1,3 +1,4 @@
+#if DEBUG || VEER_SNAPSHOTS
 import AppKit
 import SwiftUI
 import VeerCore
@@ -15,47 +16,7 @@ enum SnapshotRunner {
             for appearance in appearances {
                 let name = appearance == "dark" ? NSAppearance.Name.darkAqua : .aqua
                 for scene in scenes() where only?.contains(where: scene.name.hasPrefix) ?? true {
-                    let store = scene.store()
-                    let agent = AgentStore(proxy: store, keyStore: FileKeyStore(url: store.paths.secrets),
-                                           defaults: UserDefaults(suiteName: "veer-snapshot-agent-\(UUID().uuidString)")!, persist: false)
-                    scene.agent?(agent)
-                    // The app's window never gets smaller than this; content sized views would shrink it.
-                    // Scenes that want a setting say so; without this they draw the user's own.
-                    let content = scene.view.defaultAppStorage(UserDefaults(suiteName: "veer-snapshot-\(UUID().uuidString)")!)
-                    let view = scene.fullScreen
-                        ? AnyView(content.environment(store).environment(agent).tint(.veerAccent))
-                        : scene.resizable
-                        ? AnyView(content.environment(store).environment(agent).tint(.veerAccent)
-                            .frame(minWidth: scene.size.width, minHeight: scene.size.height))
-                        : AnyView(content.environment(store).environment(agent).tint(.veerAccent).frame(width: scene.size.width, height: scene.size.height))
-                    let window = NSWindow(contentRect: CGRect(origin: .zero, size: scene.size), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-                    // As the app's window: a fixed one counts as zoomed, and the Agent panel does not widen it.
-                    if scene.resizable { window.styleMask.insert(.resizable) }
-                    window.appearance = NSAppearance(named: name)
-                    let hosting = NSHostingController(rootView: view)
-                    if scene.standardWindow {
-                        window.styleMask.insert(.miniaturizable)
-                        window.styleMask.insert(.resizable)
-                        // The view's title and toolbar on the window, as a `Window` scene puts them.
-                        hosting.sceneBridgingOptions = [.title, .toolbars]
-                    } else {
-                        // As `.windowStyle(.hiddenTitleBar)` leaves the app's window.
-                        window.titleVisibility = .hidden
-                        window.titlebarAppearsTransparent = true
-                    }
-                    window.contentViewController = hosting
-                    window.setContentSize(scene.size)
-                    window.makeKeyAndOrderFront(nil)
-                    NSApp.activate()
-                    let path = directory.appendingPathComponent("\(scene.name)-\(appearance).png")
-                    if scene.fullScreen {
-                        await captureFullScreen(window, to: path)
-                    } else {
-                        try? await Task.sleep(for: .milliseconds(700))
-                        capture(window, to: path)
-                    }
-                    window.childWindows?.forEach { $0.orderOut(nil) }
-                    window.orderOut(nil)
+                    await render(scene, appearance: name, suffix: appearance, into: directory)
                 }
                 // Laid out and shown, never run: nothing here can register the helper.
                 for (consent, suffix) in [(HelperState.TUNConsent.install, "install"), (.approve, "approve")] {
@@ -71,6 +32,61 @@ enum SnapshotRunner {
             }
             NSApp.terminate(nil)
         }
+    }
+
+    @MainActor
+    private static func render(_ scene: Scene, appearance name: NSAppearance.Name, suffix appearance: String, into directory: URL) async {
+        let store = scene.store()
+        let root = store.paths.root
+        let agentDefaults = UserDefaults(suiteName: root.appendingPathComponent("agent-defaults").path)!
+        let viewDefaults = UserDefaults(suiteName: root.appendingPathComponent("view-defaults").path)!
+        for (key, value) in scene.appStorage { viewDefaults.set(value, forKey: key) }
+        defer {
+            store.defaults.synchronize()
+            agentDefaults.synchronize()
+            viewDefaults.synchronize()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let agent = AgentStore(proxy: store, keyStore: FileKeyStore(url: store.paths.secrets), defaults: agentDefaults, persist: false)
+        scene.agent?(agent)
+        // The app's window never gets smaller than this; content sized views would shrink it.
+        // Scenes that want a setting say so; without this they draw the user's own.
+        let content = scene.view.defaultAppStorage(viewDefaults)
+        let view = scene.fullScreen
+            ? AnyView(content.environment(store).environment(agent).tint(.veerAccent))
+            : scene.resizable
+            ? AnyView(content.environment(store).environment(agent).tint(.veerAccent)
+                .frame(minWidth: scene.size.width, minHeight: scene.size.height))
+            : AnyView(content.environment(store).environment(agent).tint(.veerAccent).frame(width: scene.size.width, height: scene.size.height))
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: scene.size),
+                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        // As the app's window: a fixed one counts as zoomed, and the Agent panel does not widen it.
+        if scene.resizable { window.styleMask.insert(.resizable) }
+        window.appearance = NSAppearance(named: name)
+        let hosting = NSHostingController(rootView: view)
+        if scene.standardWindow {
+            window.styleMask.insert(.miniaturizable)
+            window.styleMask.insert(.resizable)
+            // The view's title and toolbar on the window, as a `Window` scene puts them.
+            hosting.sceneBridgingOptions = [.title, .toolbars]
+        } else {
+            // As `.windowStyle(.hiddenTitleBar)` leaves the app's window.
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+        }
+        window.contentViewController = hosting
+        window.setContentSize(scene.size)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        let path = directory.appendingPathComponent("\(scene.name)-\(appearance).png")
+        if scene.fullScreen {
+            await captureFullScreen(window, to: path)
+        } else {
+            try? await Task.sleep(for: .milliseconds(700))
+            capture(window, to: path)
+        }
+        window.childWindows?.forEach { $0.orderOut(nil) }
+        window.orderOut(nil)
     }
 
     private static let longNamedGroups: [ProxyStore.Group] = {
@@ -104,12 +120,6 @@ enum SnapshotRunner {
         return image?.tiffRepresentation.map { AIImage(data: $0, mediaType: "image/tiff") }
     }
 
-    private static func mapDefaults() -> UserDefaults {
-        let defaults = UserDefaults(suiteName: "veer-snapshot-\(UUID().uuidString)")!
-        defaults.set(true, forKey: "proxiesShowMap")
-        return defaults
-    }
-
     struct Scene {
         let name: String
         var size = CGSize(width: 1080, height: 720)
@@ -124,6 +134,8 @@ enum SnapshotRunner {
         /// A standard window with its title and toolbar, as the Agent's window is, rather than the
         /// main window's hidden title bar.
         var standardWindow = false
+        /// View defaults written into `view-defaults.plist` inside the scene's temp root.
+        var appStorage: [String: Bool] = [:]
     }
 
     // swiftlint:disable:next function_body_length
@@ -682,14 +694,15 @@ enum SnapshotRunner {
                 }
                 return store
             }, view: AnyView(MainView())),
-            Scene(name: "18f-proxies-map-window", store: { running(page: .proxies) }, view: AnyView(MainView().defaultAppStorage(mapDefaults()))),
+            Scene(name: "18f-proxies-map-window", store: { running(page: .proxies) }, view: AnyView(MainView()),
+                  appStorage: ["proxiesShowMap": true]),
             Scene(name: "18g-proxies-map-window-smallest", size: CGSize(width: 860, height: 560), store: {
                 let store = running(page: .proxies)
                 store.agentPanel = true
                 return store
-            }, view: AnyView(MainView().defaultAppStorage(mapDefaults()))),
+            }, view: AnyView(MainView()), appStorage: ["proxiesShowMap": true]),
             Scene(name: "18h-proxies-map-window-wide", size: CGSize(width: 1440, height: 900), store: { running(page: .proxies) },
-                  view: AnyView(MainView().defaultAppStorage(mapDefaults()))),
+                  view: AnyView(MainView()), appStorage: ["proxiesShowMap": true]),
             Scene(name: "18i-proxies-map-filtered-region", size: CGSize(width: 360, height: 540), store: { running(page: .proxies) },
                   view: AnyView(NodeMapView(query: "香港").background(Color.surface))),
             Scene(name: "18j-proxies-map-testing", size: CGSize(width: 360, height: 540), store: {
@@ -704,12 +717,12 @@ enum SnapshotRunner {
             Scene(name: "18m-proxies-grid-no-results", store: { running(page: .proxies) },
                   view: AnyView(MainView().environment(\.proxiesStartingQuery, "Relay K9"))),
             Scene(name: "18n-proxies-map-window-no-results", store: { running(page: .proxies) },
-                  view: AnyView(MainView().defaultAppStorage(mapDefaults()).environment(\.proxiesStartingQuery, "Relay K9"))),
+                  view: AnyView(MainView().environment(\.proxiesStartingQuery, "Relay K9")), appStorage: ["proxiesShowMap": true]),
             Scene(name: "18o-proxies-map-no-results-smallest", size: CGSize(width: 860, height: 560), store: {
                 let store = running(page: .proxies)
                 store.agentPanel = true
                 return store
-            }, view: AnyView(MainView().defaultAppStorage(mapDefaults()).environment(\.proxiesStartingQuery, "Relay K9"))),
+            }, view: AnyView(MainView().environment(\.proxiesStartingQuery, "Relay K9")), appStorage: ["proxiesShowMap": true]),
             Scene(name: "18l-proxies-map-test-failed", size: CGSize(width: 360, height: 540), store: {
                 let store = running(page: .proxies)
                 for member in store.groups.flatMap(\.members) where store.region(of: member.name) == "JP" {
@@ -1138,24 +1151,25 @@ extension SnapshotRunner {
     /// a connection that hit an app rule, and the Agent's proposal card. Apps are read from this Mac's
     /// own folders (read-only), so icons and helpers are real; one rule points at an app that is gone.
     static func appRoutingScenes() -> [Scene] {
-        func window() -> AnyView { AnyView(MainView().defaultAppStorage(appRoutingDefaults())) }
+        func window() -> AnyView { AnyView(MainView()) }
+        let appsStorage = ["proxiesShowApps": true]
         return [
-            Scene(name: "40-app-routing", store: { appRoutingStore() }, view: window()),
+            Scene(name: "40-app-routing", store: { appRoutingStore() }, view: window(), appStorage: appsStorage),
             Scene(name: "40b-app-routing-smallest", size: CGSize(width: 860, height: 560), store: { appRoutingStore() },
-                  view: window()),
+                  view: window(), appStorage: appsStorage),
             Scene(name: "40c-app-routing-wide", size: CGSize(width: 1440, height: 900), store: { appRoutingStore() },
-                  view: window()),
-            Scene(name: "40d-app-routing-panel", store: { appRoutingStore(panel: true) }, view: window()),
+                  view: window(), appStorage: appsStorage),
+            Scene(name: "40d-app-routing-panel", store: { appRoutingStore(panel: true) }, view: window(), appStorage: appsStorage),
             // The narrowest page: the smallest window beside the panel, where each row takes two lines.
             Scene(name: "40h-app-routing-panel-smallest", size: CGSize(width: 860, height: 560), store: { appRoutingStore(panel: true) },
-                  view: window()),
-            Scene(name: "40e-app-routing-empty", store: { appRoutingStore(rules: false) }, view: window()),
+                  view: window(), appStorage: appsStorage),
+            Scene(name: "40e-app-routing-empty", store: { appRoutingStore(rules: false) }, view: window(), appStorage: appsStorage),
             Scene(name: "40f-app-routing-global", store: {
                 let store = appRoutingStore()
                 store.mode = .global
                 return store
-            }, view: window()),
-            Scene(name: "40g-app-routing-stopped", store: { appRoutingStore(running: false) }, view: window()),
+            }, view: window(), appStorage: appsStorage),
+            Scene(name: "40g-app-routing-stopped", store: { appRoutingStore(running: false) }, view: window(), appStorage: appsStorage),
             Scene(name: "41-app-picker", size: CGSize(width: 560, height: 560), store: {
                 let store = appRoutingStore()
                 store.loadApps()
@@ -1169,12 +1183,6 @@ extension SnapshotRunner {
             }, view: AnyView(ConnectionsView(selection: ["app-0"]))),
             Scene(name: "43-agent-app-proposal", store: { appRoutingStore(page: .agent) }, view: AnyView(MainView()), agent: appProposalThread),
         ]
-    }
-
-    static func appRoutingDefaults() -> UserDefaults {
-        let defaults = UserDefaults(suiteName: "veer-snapshot-\(UUID().uuidString)")!
-        defaults.set(true, forKey: "proxiesShowApps")
-        return defaults
     }
 
     /// Apps found on this Mac where they exist, else stand-ins at the usual paths.
@@ -1260,3 +1268,4 @@ extension SnapshotRunner {
         agent.selectedID = session.id
     }
 }
+#endif

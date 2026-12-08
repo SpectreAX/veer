@@ -60,9 +60,6 @@ public struct Session: Codable, Identifiable, Sendable, Equatable {
         turns = []
     }
 
-    /// The draft differs from what was last exported (or from the original if never exported).
-    public var hasUnexportedChanges: Bool { draftText != (exportedText ?? originalText) }
-
     public func regions(for targets: [Target]) -> [String: Region] {
         var result: [String: Region] = [:]
         for target in targets where target.kind != .builtin {

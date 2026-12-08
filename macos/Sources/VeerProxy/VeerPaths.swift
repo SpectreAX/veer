@@ -37,7 +37,10 @@ public struct VeerPaths: Sendable {
     /// Snapshots and temporary folders stay out of it: they would move the user's real secrets,
     /// since the app makes its store on launch even when it is only drawing snapshots.
     public func usesKeychain(team: String?, environment: [String: String]) -> Bool {
-        team != nil && environment["VEER_SNAPSHOT_DIR"] == nil && root.standardizedFileURL == Self.defaultRoot.standardizedFileURL
+        #if DEBUG || VEER_SNAPSHOTS
+        if environment["VEER_SNAPSHOT_DIR"] != nil { return false }
+        #endif
+        return team != nil && root.standardizedFileURL == Self.defaultRoot.standardizedFileURL
     }
 
     public func makeSecretStore() -> KeyStoring {

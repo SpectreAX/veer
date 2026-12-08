@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 private func sample() throws -> ConfigDocument { try ConfigDocument.parse(SampleConfig.text) }
 private func id(_ name: String, in doc: ConfigDocument) -> String { doc.target(named: name)!.id }
@@ -42,7 +43,9 @@ struct ConfigDocumentTests {
         #expect(Region.infer(from: "🇯🇵 东京 01") == .jp)
         #expect(Region.infer(from: "US-LA") == .us)
         #expect(Region.infer(from: "自动选择") == .unknown)
-        #expect(Region.infer(from: "日本-美国 中转") == .unknown)
+        #expect(Region.infer(from: "日本-美国 中转") == .jp)
+        #expect(Region.infer(from: "North Korea") == .unknown)
+        #expect(NodeLocator.locate("North Korea") == "KP")
     }
 }
 

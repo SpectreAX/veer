@@ -166,10 +166,3 @@ extension Array where Element == ProfileAnalysis.Count {
         return (Array(prefix(limit)), rest.reduce(0) { $0 + $1.count }, rest.count)
     }
 }
-
-/// Whole-number percentage: "62%", "<1%" for small non-zero shares.
-public func percentLabel(_ count: Int, of total: Int) -> String {
-    guard total > 0, count > 0 else { return "0%" }
-    let percent = Double(count) * 100 / Double(total)
-    return percent < 1 ? "<1%" : "\(Int(percent.rounded()))%"
-}

@@ -57,7 +57,6 @@ struct RealControllerTests {
     func rulesOnlyUpdateTakesEffectAndRestores() async throws {
         let (controller, process) = try await Self.start(ProcessInfo.processInfo.environment["VEER_MIHOMO_RULES_BIN"]!)
         defer { Self.stop(process) }
-        #expect(try await controller.supportsRuleUpdate())
         let names = try await controller.proxyNames()
         #expect(MihomoController.missingTargets(in: Self.draft, running: names).isEmpty)
         try await controller.apply(Self.draftText, mode: .rules)
@@ -75,7 +74,6 @@ struct RealControllerTests {
     func aReleaseCoreTakesTheWholeConfigAndRestores() async throws {
         let (controller, process) = try await Self.start(ProcessInfo.processInfo.environment["VEER_MIHOMO_BIN"]!)
         defer { Self.stop(process) }
-        #expect(try await controller.supportsRuleUpdate() == false)
         try await controller.apply(Self.draftText, mode: .config)
         #expect(MihomoController.matches(try await controller.rules(), draft: Self.draft))
         try await controller.restore(mode: .config)

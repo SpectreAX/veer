@@ -87,25 +87,6 @@ struct ProviderCatalogTests {
         #expect(ids.contains("gpt-4.1-nano") && ids.last == "ft:gpt-4.1:me" && ids.filter { $0 == "gpt-4.1" }.count == 1)
         #expect(!settings.models(includingFetched: false).contains("gpt-4.1-nano"))
     }
-
-    @Test func migratesTheOldThinkingToggle() throws {
-        let old = Data(#"{"preset":"deepSeek","baseURL":"https://api.deepseek.com/v1","model":"deepseek-chat"}"#.utf8)
-        var on = try JSONDecoder().decode(AISettings.self, from: old)
-        on.migrateLegacy(deepThinking: true)
-        #expect(on.model == "deepseek-flash" && on.effectiveLevel == .high)
-        var off = try JSONDecoder().decode(AISettings.self, from: old)
-        off.migrateLegacy(deepThinking: false)
-        #expect(off.model == "deepseek-flash" && !off.thinks)
-        var custom = try JSONDecoder().decode(AISettings.self, from: Data(#"{"preset":"openAI","baseURL":"https://api.openai.com/v1","model":"gpt-4.1","reasoningModel":"o3"}"#.utf8))
-        custom.migrateLegacy(deepThinking: true)
-        #expect(custom.model == "o3" && custom.thinks)
-        // New settings round-trip and never migrate again.
-        var again = try JSONDecoder().decode(AISettings.self, from: try JSONEncoder().encode(on))
-        again.migrateLegacy(deepThinking: false)
-        #expect(again == on)
-        let encoded = String(decoding: try JSONEncoder().encode(on), as: UTF8.self)
-        #expect(encoded.contains("\"preset\":\"deepSeek\"") && !encoded.contains("reasoningModel"))
-    }
 }
 
 struct ProviderRequestTests {

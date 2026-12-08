@@ -121,4 +121,38 @@ struct DNSWireTests {
         #expect(DNSEndpoint("dhcp://en0") == nil)
         #expect(DNSEndpoint("") == nil)
     }
+
+    @Test func configuredServersReadFromDNSBlock() {
+        let config = """
+        dns:
+          enable: true
+          default-nameserver: [223.5.5.5, 119.29.29.29]
+          nameserver:
+            - https://dns.alidns.com/dns-query
+            - tls://dns.google
+          nameserver-policy:
+            "geosite:cn": [223.5.5.5, "https://doh.pub/dns-query"]
+            "+.example.com": "udp://10.0.0.1"
+        """
+        #expect(DNSEndpoint.configured(in: config) == ["https://dns.alidns.com/dns-query", "tls://dns.google", "223.5.5.5", "119.29.29.29",
+                                                     "udp://10.0.0.1", "https://doh.pub/dns-query"])
+        #expect(DNSEndpoint.configured(in: "proxies: []") == [])
+    }
+}
+
+/// Real DNS servers: `VEER_NETWORK_TESTS=1`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["VEER_NETWORK_TESTS"] != nil))
+struct RealDNSTests {
+    @Test func realServersAnswer() async throws {
+        let client = DNSClient()
+        let doh = DNSClient.defaultDoH
+        let system = try await DNSClient.system("www.jal.co.jp", type: .ipv4)
+        #expect(!system.addresses.isEmpty)
+        for endpoint in [doh, DNSEndpoint("223.5.5.5")!, DNSEndpoint("tls://dns.google")!] {
+            let exchange = try await client.query("www.jal.co.jp", type: .ipv4, endpoint: endpoint)
+            #expect(exchange.response.records(in: .answer).contains { $0.address != nil })
+        }
+        let missing = try await client.query("no-such-host.veer-example.invalid", type: .ipv4, endpoint: doh)
+        #expect(missing.response.status == "NXDOMAIN")
+    }
 }

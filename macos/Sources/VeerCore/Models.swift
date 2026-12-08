@@ -68,22 +68,6 @@ public enum Region: String, CaseIterable, Sendable, Codable {
         }
     }
 
-    /// Matches a region in an exit's own name.
-    var namePattern: String? {
-        switch self {
-        case .jp: #"日本|东京|大阪|\bjp\b|japan|🇯🇵"#
-        case .us: #"美国|洛杉矶|纽约|硅谷|\bus\b|\busa\b|united states|🇺🇸"#
-        case .hk: #"香港|\bhk\b|hong\s*kong|🇭🇰"#
-        case .sg: #"新加坡|狮城|\bsg\b|singapore|🇸🇬"#
-        case .tw: #"台湾|台北|\btw\b|taiwan|🇹🇼"#
-        case .mo: #"澳门|\bmo\b|macau|macao|🇲🇴"#
-        case .kr: #"韩国|首尔|\bkr\b|korea|🇰🇷"#
-        case .gb: #"英国|伦敦|\buk\b|\bgb\b|britain|united kingdom|🇬🇧"#
-        case .de: #"德国|法兰克福|\bde\b|germany|🇩🇪"#
-        case .unknown: nil
-        }
-    }
-
     /// Matches a region the user asks for in an instruction.
     var instructionPattern: String? {
         switch self {
@@ -100,34 +84,10 @@ public enum Region: String, CaseIterable, Sendable, Codable {
         }
     }
 
-    /// Infers a region from an exit name; ambiguous or absent matches are `.unknown`. Memoized:
-    /// large subscriptions call this for hundreds of exits on every render.
+    /// Infers a region from an exit name, using `NodeLocator` so the AI and the map agree.
+    /// Absent or unmapped places are `.unknown`.
     public static func infer(from name: String) -> Region {
-        if let cached = InferenceCache.shared.get(name) { return cached }
-        let matches = Region.allCases.filter { region in
-            guard let pattern = region.namePattern else { return false }
-            return name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
-        }
-        // Two patterns matching is ambiguous on purpose; none matching may still be a code or
-        // city the wider table knows ("[A]HK 01", "Tokyo").
-        let region = matches.count == 1 ? matches[0]
-            : matches.isEmpty ? NodeLocator.locate(name).flatMap(Region.init(rawValue:)) ?? .unknown : .unknown
-        InferenceCache.shared.set(name, region)
-        return region
-    }
-}
-
-final class InferenceCache: @unchecked Sendable {
-    static let shared = InferenceCache()
-    private var values: [String: Region] = [:]
-    private let lock = NSLock()
-
-    func get(_ name: String) -> Region? { lock.lock(); defer { lock.unlock() }; return values[name] }
-
-    func set(_ name: String, _ region: Region) {
-        lock.lock(); defer { lock.unlock() }
-        if values.count > 20_000 { values.removeAll() }
-        values[name] = region
+        NodeLocator.locate(name).flatMap(Region.init(rawValue:)) ?? .unknown
     }
 }
 

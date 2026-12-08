@@ -41,11 +41,11 @@ public struct DomainChecker: Sendable {
     public typealias Source = @Sendable (ConfigDocument) async -> RouteData
 
     let geo: GeoDataStore?
-    let resolver: DNSResolver?
+    let resolver: DNSClient?
     let index: RuleSetIndex?
     let source: Source?
 
-    public init(geo: GeoDataStore?, resolver: DNSResolver? = DNSResolver(), index: RuleSetIndex? = .shared, source: Source? = nil) {
+    public init(geo: GeoDataStore?, resolver: DNSClient? = DNSClient(), index: RuleSetIndex? = .shared, source: Source? = nil) {
         self.geo = geo
         self.resolver = resolver
         self.index = index
@@ -83,7 +83,8 @@ public struct DomainChecker: Sendable {
             data.address = nil
             var trace = RouteTracer.trace(query, rules: draft.rules, data: data)
             if trace.needsAddress, let resolver,
-               let answers = try? await resolver.lookup(query.host, type: .a, server: DNSServer.presets[1].server).answers.compactMap(\.address),
+               let answers = try? await resolver.query(query.host, type: .ipv4, endpoint: DNSClient.defaultDoH)
+               .response.records(in: .answer).compactMap(\.address),
                let first = answers.first {
                 data.address = first.description
                 trace = RouteTracer.trace(query, rules: draft.rules, data: data)

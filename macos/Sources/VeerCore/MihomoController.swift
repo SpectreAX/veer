@@ -63,18 +63,6 @@ public struct MihomoController: Sendable {
         return version.version
     }
 
-    /// Whether the core has `PUT /rules`. Probed with a body that is not JSON: a core with the
-    /// endpoint rejects it with 400 before doing anything; one without answers 404 or 405.
-    public func supportsRuleUpdate() async throws -> Bool {
-        let (_, response) = try await send(request("PUT", "/rules", body: Data("probe".utf8)))
-        switch response.statusCode {
-        case 400: return true
-        case 404, 405: return false
-        case 401, 403: throw EditorError(String(localized: "控制器拒绝了访问：密钥不正确。"))
-        default: throw EditorError(String(localized: "控制器返回 HTTP \(response.statusCode)，无法判断是否支持只更新规则。"))
-        }
-    }
-
     /// Every policy name the core runs: groups, nodes and built-ins.
     public func proxyNames() async throws -> Set<String> {
         struct Proxies: Decodable { let proxies: [String: Ignored] }
@@ -327,12 +315,6 @@ public struct MihomoController: Sendable {
 
     public func setMode(_ mode: String) async throws {
         try await expectNoContent(request("PATCH", "/configs", body: JSONSerialization.data(withJSONObject: ["mode": mode])))
-    }
-
-    /// Bytes sent and received since the core started; two reads a second apart give the rate.
-    public func trafficTotals() async throws -> (upload: Int64, download: Int64) {
-        let totals = try await trafficSnapshot()
-        return (totals.upload, totals.download)
     }
 
     /// The totals and how many connections are open, from one read.

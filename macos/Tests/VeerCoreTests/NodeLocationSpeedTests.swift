@@ -99,7 +99,6 @@ struct NodeLocationSpeedTests {
         }
         let sorted = NodeLocator.places.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         #expect(NodeLocator.sortedPlaces.map(\.code) == sorted.map(\.code))
-        #expect(NodeLocator.allPlaces.map(\.code) == NodeLocator.places.map(\.code))
     }
 
     @Test func noticesAreFoundAsBefore() {
@@ -120,5 +119,13 @@ struct NodeLocationSpeedTests {
         #expect(cache.get("d") == 3)
         cache.set("e", 4)
         #expect(cache.get("a") == nil && cache.get("e") == 4)
+    }
+}
+
+extension NodeLocator {
+    /// The matching as it was, one expression per place and kind: test oracle for `locate`.
+    static func locateOneByOne(_ name: String) -> String? {
+        flag(in: name) ?? earliest(in: name, entries: oneByOne(.chinese)) ?? earliest(in: name, entries: oneByOne(.english))
+            ?? earliest(in: name, entries: oneByOne(.codes))
     }
 }

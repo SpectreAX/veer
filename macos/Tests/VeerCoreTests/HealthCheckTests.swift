@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// 配置体检: each kind of finding, no false positives, and fixes that go through PlanApplier.
 struct HealthCheckTests {

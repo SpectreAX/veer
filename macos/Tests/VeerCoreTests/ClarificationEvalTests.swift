@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// Offline eval of when the Agent asks instead of acting, with a scripted stand-in for the model.
 /// It cannot say what a real model will do (that is `AIEvalTests`, with a key); it measures what

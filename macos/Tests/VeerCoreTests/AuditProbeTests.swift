@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// Exploratory probes for the 2026-10-19 test report. They print what happens instead of
 /// asserting, so every case is recorded; confirmed defects become real tests.
@@ -148,19 +149,16 @@ struct AuditProbeTests {
         start = Date()
         let reply = try LocalIntentParser.parse("Netflix 走日本", targets: doc.targets, regions: sessionRegions)
         guard case .plan(let plan) = reply else { print("PROBE large | not a plan: \(Self.describe(reply))"); return }
-        let candidate = try PlanApplier.apply(plan, to: doc, regions: sessionRegions).candidate
+        _ = try PlanApplier.apply(plan, to: doc, regions: sessionRegions).candidate
         let apply = Date().timeIntervalSince(start)
         start = Date()
         let anonymized = AnonymizedConfig.make(document: doc, regions: sessionRegions)
         let anon = Date().timeIntervalSince(start)
         start = Date()
-        _ = ConfigDiff.compute(old: text, new: candidate)
-        let diff = Date().timeIntervalSince(start)
-        start = Date()
         _ = ProfileAnalysis.analyze(text)
         let analysis = Date().timeIntervalSince(start)
-        print(String(format: "PROBE large | %d KB | parse %.2fs | regions %.2fs | plan+apply %.2fs | anonymize %.2fs (%d KB) | diff %.2fs | analysis %.2fs",
-                     text.utf8.count / 1024, parse, regionTime, apply, anon, anonymized.yaml.utf8.count / 1024, diff, analysis))
+        print(String(format: "PROBE large | %d KB | parse %.2fs | regions %.2fs | plan+apply %.2fs | anonymize %.2fs (%d KB) | analysis %.2fs",
+                     text.utf8.count / 1024, parse, regionTime, apply, anon, anonymized.yaml.utf8.count / 1024, analysis))
     }
 
     @Test func everyCatalogSourcePassesMihomo() async throws {

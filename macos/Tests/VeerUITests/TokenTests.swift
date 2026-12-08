@@ -32,14 +32,4 @@ import Testing
         #expect(close(try components(.userBubble, in: .aqua), [0.88, 0.95, 0.90, 1]))
         #expect(close(try components(.userBubble, in: .darkAqua), [0.16, 0.27, 0.20, 1]))
     }
-
-    @Test func chartSlotsFollowLightAndDark() throws {
-        for index in ChartPalette.slots.indices {
-            let slot = ChartPalette.slots[index]
-            for (name, hex) in [(NSAppearance.Name.aqua, slot.light), (.darkAqua, slot.dark)] {
-                let expected = [CGFloat((hex >> 16) & 0xff) / 255, CGFloat((hex >> 8) & 0xff) / 255, CGFloat(hex & 0xff) / 255, 1]
-                #expect(close(try components(ChartPalette.color(index), in: name), expected))
-            }
-        }
-    }
 }

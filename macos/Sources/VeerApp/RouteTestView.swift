@@ -27,7 +27,7 @@ struct RouteTestView: View {
     private static let hostFieldWidth: CGFloat = 220
     private static let portFieldWidth: CGFloat = 64
     /// The resolver for IP rules: the one the Agent's domain checks use.
-    static let resolver = DNSServer.presets[1].server
+    static let resolver = DNSClient.defaultDoH
     static var resolverTitle: String { String(localized: "阿里 DoH") }
 
     private var testing: Bool { task != nil }
@@ -132,7 +132,8 @@ struct RouteTestView: View {
                 var trace = await Task.detached { [data] in RouteTracer.trace(query, rules: source.rules, data: data) }.value
                 var unresolved = false
                 if trace.needsAddress {
-                    let answers = try? await DNSResolver().lookup(query.host, type: .a, server: Self.resolver).answers.compactMap(\.address)
+                    let answers = try? await DNSClient().query(query.host, type: .ipv4, endpoint: Self.resolver)
+                        .response.records(in: .answer).compactMap(\.address)
                     try Task.checkCancellation()
                     if let address = answers?.first {
                         data.address = address.description

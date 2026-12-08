@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 enum Links {
     // Placeholder credentials and .invalid hosts only.

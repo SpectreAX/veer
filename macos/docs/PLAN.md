@@ -2,6 +2,17 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 四目标审计第 3B 批：清理死代码、合并 DNS 与地区检测、Release 剥离截图脚手架（2026-12-08，Codex 接续 Claude）
+
+依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节（2.1、2.2、2.4、4.3.3）。状态机探索留给第 4 批。
+
+- **删除无调用生产代码与迁移测试夹具：** 删除 `VisualChanges.swift`、`ConfigDiff.swift`、`ColumnFit.swift`、`RuleSetCounter.swift`、`RecentConnections`、`MapDots`、`ChartPalette`、`ComingLaterView`、`ProxyStore.setAppRule`、`MihomoController.supportsRuleUpdate` / `trafficTotals`、`AIProviders.migrateLegacy` 及未用小辅助项和对应测试；把 `SampleConfig.swift` 和 `NodeLocator.locateOneByOne` 移入 `Tests/VeerTestSupport` / `Tests/VeerCoreTests`（`NodeLocator.allPlaces` 统一改用 `places`）。`macos/Sources/` 净减 ~935 行（+240 / -1,175）。
+- **合并重复 DNS 客户端：** 删除 `DNSLookup.swift` 与 `DNSLookupTests.swift`，把 `configured(in:)`、`udp`、`system` 和 `Once` 迁入 `DNSWire.swift` 的 `DNSEndpoint` / `DNSClient`（新增 `DNSClient.defaultDoH`），`DomainCheck`、`DNSView` 和 `RouteTestView` 统一使用 `DNSClient`。
+- **统一地区识别（4.3.3）：** 删除 `Models.swift` 中的 `Region.namePattern` 与 `InferenceCache`，`Region.infer(from:)` 直接委派给 `NodeLocator.locate`，保证 AI 分组与地图一致（如 `Region.infer("日本-美国 中转") == .jp`，`"North Korea"` 地图为 `KP`、AI 为 `.unknown`），并在 `ImportPropertyTests` 新增性质测试 `regionInferenceAgreesWithMapLocator`。
+- **Release 剥离截图脚手架与消除截图 plist 残留：** `SnapshotRunner.swift`、`SidebarSnapshotScenes.swift`、`VeerApp.swift` / `MenuBarContent.swift` 快照入口和 `VeerPaths.usesKeychain` 中的 `VEER_SNAPSHOT_DIR` 检查均以 `#if DEBUG || VEER_SNAPSHOTS` 隔离；`SnapshotRunner` 的场景设置与 agent 设置改用临时根目录内路径命名的 `UserDefaults` 套件并在截图后删除目录；`build-app.sh` 在 `VEER_SNAPSHOTS=1` 时产出 `dist/VeerSnapshots.app`，正式构建时校验二进制内不含 `VEER_SNAPSHOT_DIR`。
+
+验证：`verify.sh`（带 `VEER_MIHOMO_BIN`）通过，716 项（35/154/397/130），`$TMPDIR` 与 `~/Library/Preferences` 均 0 新增；`swift build -c release --product Veer` 产物 `strings`/`nm` 中 `VEER_SNAPSHOT_DIR` 与 `SnapshotRunner` 均为 0；`.codex/scripts/snapshots.sh` 隔离单场景（`zh-Hans` / `light` / `01`）冒烟通过且 0 新增 `veer-*` plist/临时目录。
+
 ## 四目标审计第 3A 批：共享性质测试工具、核心性质测试、附件链接隐藏规则（2026-12-08，Claude）
 
 依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节（3.2、4.1、4.3.4）。证据在 `.codex/local/batch3a-20261208/`。删除死代码、合并 DNS/地区、Release 去掉截图脚手架留给 3B，状态机探索留给第 4 批。
