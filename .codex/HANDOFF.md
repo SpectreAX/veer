@@ -1,5 +1,29 @@
 # Veer macOS handoff
 
+## Four-goal audit, batch 1: replay order, GEO isolation, escape decoding, property tests (2026-12-08, Claude)
+
+Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md`. Evidence: `.codex/local/batch1-20261208/`.
+
+What changed:
+- `EditReplay.replay` translates each bundle on its own, so a conflict costs only that bundle. It then applies the bundles that translate together, in plan order, in one `PlanApplier.apply` pass. A bundle that fails when applied alone is a conflict and is left out first. Rules from one proposal no longer come back reversed.
+- `MihomoValidator.locateGeodata()` reads only `VEER_GEODATA`; empty means none. It no longer falls back to `~/Library/Application Support/Veer/core`. `AgentStore` passes `proxy.paths.core` to its validator.
+- `ConfigImporter.readableUnicode` uses a new `YAMLEscapeDecoder`. It decodes `\U` escapes only inside double-quoted scalars.
+- New `Tests/VeerCoreTests/Support/Gen.swift` harness: seeded, with deep mode and shrinking. Properties cover replay order and idempotence, and `readableUnicode` meaning and readability. Do/undo/redo waits until the harness is shared beyond `VeerCoreTests`.
+
+Checks this session:
+- Failing first: 12 of the 13 new tests failed on the old code (`before-fix.log`).
+- After the fix all pass, including deep runs (25 times the cases) with two other seeds.
+- `verify.sh` passed with 716 tests (41 / 155 / 393 / 127), up 12 from 704.
+- The whole suite ran under `sandbox-exec` with the Veer folder denied. Before the fix: 4 denied reads of `<Veer>/core`. After: 0, with all 716 tests passing.
+
+Decided, not implemented:
+- Attachments keep ordinary URL hosts. The whole URL is redacted when it has `user:pass@`, matches a subscription-link pattern, or has a saved subscription's host. Align SPEC and REQUIREMENTS.
+- Delete `migrateLegacy`, and `RuleSetCounter` if it is unused. Delete no features just to hit a number. Keep the snapshot scaffolding out of Release.
+- Keep the 8 slow tests in `verify.sh`. The speed batch looks into `theCountFollowsTheWidthDownAndBackUp`.
+- Model state machines with a deterministic explorer in Swift Testing, not TLA+.
+
+No UI change. `dist/Veer.app` was not rebuilt.
+
 ## Design docs aligned, radius tokens, two lint rules (2026-12-03, Claude)
 
 Zero visual change: token swaps that draw the same pixels, plus static lint gates. Evidence: `.codex/local/tokens-docs-20261203/`.

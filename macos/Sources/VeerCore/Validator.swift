@@ -33,12 +33,11 @@ public struct MihomoValidator: ConfigValidating {
         self.geodata = geodata
     }
 
-    /// `VEER_GEODATA`, else the running core's home (Veer's `VeerPaths.core`).
-    public static func locateGeodata() -> URL? {
-        if let env = ProcessInfo.processInfo.environment["VEER_GEODATA"] { return URL(fileURLWithPath: env) }
-        let home = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("Veer/core", isDirectory: true)
-        return home.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    /// `VEER_GEODATA` when it names a folder, else nil. The app passes its core's home itself, so
+    /// nothing here reaches into Application Support: tests and tools never read the user's data.
+    public static func locateGeodata(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
+        guard let env = environment["VEER_GEODATA"], !env.isEmpty else { return nil }
+        return URL(fileURLWithPath: env)
     }
 
     /// Links the GEO files (not the rule-set caches, which a check could write to) into `directory`.

@@ -2,6 +2,24 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 四目标审计第 1 批：回放顺序、GEO 隔离、转义还原与性质测试（2026-12-08，Claude）
+
+依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节。证据在 `.codex/local/batch1-20261208/`。
+
+- **回放顺序（4.3.1）：** `EditReplay.replay` 仍按 bundle 分别翻译，冲突只影响自己；能翻译的 bundle 按原计划顺序在一次 `PlanApplier.apply` 里一起应用。单独应用就失败的 bundle 先记为冲突并排除。同一提案的规则不再反序。
+- **GEO 隔离（4.4）：** `locateGeodata()` 只读 `VEER_GEODATA`，空值视为没有，不再回退到 `~/Library/Application Support/Veer/core`。`AgentStore` 显式传入 `proxy.paths.core`。
+- **转义还原（4.3.2）：** 新的 `YAMLEscapeDecoder` 只在双引号标量里还原 `\U` 转义，普通标量、单引号、注释和块标量原样保留。
+- **性质测试：** 新增 `Tests/VeerCoreTests/Support/Gen.swift`（种子、深度模式、收缩），以及回放顺序、回放幂等、转义还原语义与可读性的性质测试。撤销/重做留到共享测试支撑之后。
+
+| 项目 | 结果 | 证据 |
+| --- | --- | --- |
+| 先失败 | 修复前 13 项新测试中 12 项失败 | `before-fix.log` |
+| 修复后 | 全部通过；两个其他种子 ×25 深度也通过 | `after-fix.log` |
+| `verify.sh` | PASS，716 项（41/155/393/127，原 704，+12） | `verify-after.log` |
+| 不读真实数据 | 沙箱拒绝该目录：修复前 4 次读取被拒，修复后 0 次，716 项全过 | `denials-*.txt`、`sandbox-*.log` |
+
+决定（未实施）：附件保留普通网址主机名，含 `user:pass@`、订阅链接模式或已存订阅主机的网址整条隐去，并对齐 SPEC 与 REQUIREMENTS；删除 `migrateLegacy`（及未用的 `RuleSetCounter`），不为凑数删功能，快照脚手架移出 Release；8 项慢测试保留，速度批次查 `theCountFollowsTheWidthDownAndBackUp`；状态机用 Swift Testing 的确定性探索器，不另写 TLA+。无界面改动，未构建 `dist/Veer.app`。
+
 ## 设计文档对齐、圆角令牌与两条 lint 规则（2026-12-03，Claude）
 
 零视觉改动：只换成渲染结果相同的令牌，并加静态 lint 门槛。证据在 `.codex/local/tokens-docs-20261203/`。
