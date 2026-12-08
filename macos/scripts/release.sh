@@ -2,14 +2,15 @@
 # Prepares a release: the DMG, its Sparkle signature and dist/appcast.xml with this version.
 # Nothing leaves this Mac unless --publish is given; then both go to a GitHub release
 # macos-v<version> on SpectreAX/veer, where SUFeedURL reads releases/latest/download/appcast.xml.
-#   scripts/release.sh [--notes notes.html] [--publish]
+#   scripts/release.sh [--notes notes.html] [--publish] [--no-clean]
 set -eu
 cd "${0:A:h}/.."
-notes="" publish=false
+notes="" publish=false clean=true
 while (( $# )); do
   case "$1" in
     --notes) notes="$(cat "$2")"; shift 2 ;;
     --publish) publish=true; shift ;;
+    --no-clean) clean=false; shift ;;
     *) print -u2 "未知参数：$1"; exit 1 ;;
   esac
 done
@@ -44,4 +45,7 @@ print -r -- "$dmg"
 print -r -- "$PWD/dist/appcast.xml"
 if $publish; then
   gh release create "$tag" "$dmg" dist/appcast.xml --repo "$repo" --verify-tag --latest --title "Veer $version" --notes "${notes:-Veer $version}"
+  if $clean; then
+    scripts/clean-release-artifacts.sh --keep-version "$version"
+  fi
 fi

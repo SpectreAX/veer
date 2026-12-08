@@ -1,5 +1,33 @@
 # Veer macOS handoff
 
+## Post-audit UX & build engineering updates, plus local candidate 1.1.0 (12) (2026-12-09)
+
+Completed all remaining items from `DevMD/ForAgent.md` (untracked) and synced local `main` to `origin/main` (`8ec03b1`), removing the idle `macos/.claude/worktrees/laughing-carson-92a18a` worktree.
+
+What changed:
+1. **Manage profiles when the core is stopped:**
+   - Added optional `secondaryActionTitle` / `secondaryAction` to `StateView` (`macos/Sources/VeerUI/Components.swift`, adaptive horizontal/vertical placement with `ViewThatFits`).
+   - `CoreNotRunningView` (`macos/Sources/VeerApp/CoreStateViews.swift`) now offers "管理配置…" / "Manage Profiles…" beside "启动" / "Start" whenever a profile exists and is not starting.
+   - `ToolsView` (`macos/Sources/VeerApp/ToolsView.swift`) adds "管理配置…" / "Manage Profiles…" at the top of the `数据` / `Data` section (with English translation in `en.lproj/Localizable.strings`).
+   - Added stopped-proxies snapshot scenes (`05i-proxies-stopped`, `05j-proxies-stopped-narrow` in `SnapshotRunner.swift`), unit tests in `CoreLifecycleModelTests.swift` (`manageProfilesOpensSheetWithoutStartingStoppedCore`, `activateSwitchesProfileWhileCoreIsStoppedWithoutStartingCore`), and synced `DESIGN_SPEC.md` + `Design/COMPONENTS.md`.
+2. **Liquid Glass switching effect for `GlassSwitch`:**
+   - Upgraded `GlassSwitch` and extracted pure `GlassSwitchLayout` helpers (`macos/Sources/VeerUI/Components.swift`): on macOS 26+, the resting selection pill renders interactive regular Liquid Glass (attenuated and non-interactive when `!isEnabled`), and dragging across segments slides an expanded `.glassEffect(.clear.interactive(), in: Capsule())` refractive lens tracked via `@GestureState` (auto-resetting on cancellation and committing on release). Preserves macOS 14–15 neutral capsule fallback, keyboard/VoiceOver button semantics, and Reduce Motion.
+   - Added `GlassSwitchTests` (`macos/Tests/VeerUITests/GlassSwitchTests.swift`) and updated `DESIGN_SPEC.md` + `Design/COMPONENTS.md`.
+3. **Auto-increment build number & post-release cleanup:**
+   - Updated `macos/scripts/build-app.sh` to validate `CFBundleVersion` and automatically increment it (+1) after both `Veer` and `VeerHelper` release builds succeed (`VEER_BUMP_BUILD=0` to skip, `VEER_BUILD_NUMBER=<n>` to set explicitly; `VEER_SNAPSHOTS=1` never bumps). Logs `Build version: <short> (<build>)` to stderr.
+   - Added `macos/scripts/clean-release-artifacts.sh` (`--dry-run`, `--keep-version`, `VEER_DIST_DIR`) cleaning old DMGs/notes/checklists, `builds/*`, `snapshots/*`, and stray `VeerSnapshots.app` while preserving `Veer.app`, `appcast.xml`, and the kept version's release assets. Wired into `macos/scripts/release.sh --publish` (`--no-clean` to opt out) and documented in `macos/docs/RELEASE.md`.
+
+Checks this session:
+- `verify.sh` (post all HIG fixes, `VEER_MIHOMO_BIN=$PWD/vendor/mihomo`): PASS — SwiftFormat, SwiftLint `--strict`, `swift build`, all 727 tests (`39 / 155 / 397 / 136`, up 6 from 721); 0 `veer-*` `$TMPDIR` and 1 pre-existing `~/Library/Preferences` plist (`0` new leaks).
+- Isolated `.codex/scripts/snapshots.sh` (`zh-Hans` & `en`, `light` & `dark` for `04-overview-running`, `04i-overview-stopped`, `04j-overview-wide`, `05-proxies`, `05i-proxies-stopped`, `05j-proxies-stopped-narrow`, `06b-tools` = 28 PNGs + TUN helper alerts; plus post-fix re-render of `04-overview-running` & `04i-overview-stopped` in `zh-Hans` light/dark): visually inspected via `read_file`; confirmed `VEER_SNAPSHOTS=1` left `Resources/Info.plist` `CFBundleVersion` unchanged at `11`.
+- Independent `apple-design-review` subagent: **0 Critical, 0 Major**, 3 Minor (all 3 resolved: disabled `GlassSwitchSelectionPill` dimming/non-interactive state, `@GestureState` drag cancellation safety, `COMPONENTS.md` `StateView` doc sync).
+- Script verification: `zsh -n` clean; fake `VEER_DIST_DIR` cleanup verified exact keep/delete behavior; `macos/scripts/clean-release-artifacts.sh --dry-run` on real `macos/dist/` previewed 33 items (1115.9 MiB) prior to building the post-audit candidate.
+- Isolated candidate build & local install (`pgrep -x Veer` confirmed not running): built `1.1.0 (12)` via `scripts/build-app.sh` (auto-bumped `11 → 12`), synced `12` to `macos/Resources/Info.plist`. Backed up build 11 to `.codex/local/post-audit-20261209/pre-replace-build-11/Veer.app`, archived candidate to `macos/dist/builds/2026-12-09-post-audit/`, replaced `macos/dist/Veer.app`. Verified `codesign --verify --deep --strict macos/dist/Veer.app`, `VEER_SNAPSHOT_DIR` string count = `0`, bundled Mihomo `v1.19.34`, SHA-256 `Veer`: `c9639ac8bf4562cc30e54f3418265224af3b177764eb32f717cad17ee08b9ed9`, `mihomo`: `05bee918744c896ff4c21a33f4bb184175a417e4943d6d74aa5dab0e7d4ef8ee`. App was NOT launched; no public release made.
+
+NOT VERIFIED (requires user runtime / VM):
+- Live interactive `GlassSwitch` pointer drag lens & disabled hover behavior in an active window.
+- Real subscription connectivity/speed, real system proxy & TUN paths, VoiceOver & Full Keyboard Access, macOS 14 VM rendering of updated `GlassSwitch` / `StateView`.
+
 ## Four-goal audit, batch 4: state-machine verification & crash/proxy race fix (2026-12-08, Codex)
 
 Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md` (4.2, step 7). Completes all four batches of the four-goal audit.

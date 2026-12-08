@@ -22,6 +22,21 @@ else
 fi
 swift build -c release --product VeerHelper
 bin_dir="$(swift build -c release --show-bin-path)"
+current_build="$(plutil -extract CFBundleVersion raw Resources/Info.plist)"
+if [[ ! "$current_build" =~ ^[0-9]+$ ]] || (( current_build <= 0 )); then
+  print -u2 "Resources/Info.plist 的 CFBundleVersion 不是正整数：$current_build"
+  exit 1
+fi
+if [[ -n "${VEER_BUILD_NUMBER:-}" ]]; then
+  if [[ ! "$VEER_BUILD_NUMBER" =~ ^[0-9]+$ ]] || (( VEER_BUILD_NUMBER <= 0 )); then
+    print -u2 "VEER_BUILD_NUMBER 不是正整数：$VEER_BUILD_NUMBER"
+    exit 1
+  fi
+  plutil -replace CFBundleVersion -string "$VEER_BUILD_NUMBER" Resources/Info.plist
+elif [[ "${VEER_SNAPSHOTS:-0}" != "1" ]] && [[ "${VEER_BUMP_BUILD:-1}" != "0" ]]; then
+  next_build=$((current_build + 1))
+  plutil -replace CFBundleVersion -string "$next_build" Resources/Info.plist
+fi
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/bin" "$app/Contents/Resources/licenses" "$app/Contents/Frameworks" \
   "$app/Contents/Library/LaunchServices" "$app/Contents/Library/LaunchDaemons"
@@ -97,4 +112,7 @@ codesign --force "${stamp[@]}" --options runtime --sign "$identity" "$sparkle"
 codesign --force "${flags[@]}" --sign "$identity" --identifier "$helper_label" "$app/Contents/Library/LaunchServices/$helper_label"
 codesign --force "${flags[@]}" --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
+short_version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+build_version="$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")"
+print -u2 "Build version: $short_version ($build_version)"
 print -r -- "$app"

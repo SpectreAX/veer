@@ -2,6 +2,26 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 审计收尾与体验/工程增强、本地构建 1.1.0（12）（2026-12-09）
+
+同步本地主分支到 `origin/main`（`8ec03b1`）并移除闲置旧 worktree，完成 `DevMD/ForAgent.md` 剩余 4 项任务并打包替换本地签名候选版 `macos/dist/Veer.app`（`1.1.0 (12)`）：
+
+- **内核未运行时在界面中管理配置：**
+  - 为 `VeerUI.StateView` 增加可选的次操作按钮与 `ViewThatFits` 自适应布局；`CoreNotRunningView` 在存在配置且未处于启动中时于「启动」旁提供「管理配置…」；`ToolsView`「数据」分区顶部新增「管理配置…」（含英文翻译）。
+  - 补充 `05i-proxies-stopped`、`05j-proxies-stopped-narrow` 快照场景与 `CoreLifecycleModelTests` 停止态管理/切换测试，更新 `DESIGN_SPEC.md` 与 `Design/COMPONENTS.md`。
+- **顶栏切换控件的 Liquid Glass 效果：**
+  - 升级 `VeerUI.GlassSwitch` 并提取可测试几何辅助 `GlassSwitchLayout`：macOS 26 起选中胶囊使用 `.glassEffect(.regular.interactive(), in: Capsule())`（禁用态自动降透并关闭交互），拖拽切换时平滑跟随展示扩展清晰的 `.glassEffect(.clear.interactive(), in: Capsule())` 玻璃透镜（使用 `@GestureState` 确保中断取消自动复位，松手按中点提交）；保留 macOS 14–15 中性底色回退、键盘/VoiceOver 与减弱动态效果支持。
+  - 新增 `VeerUITests/GlassSwitchTests.swift`，同步更新 `DESIGN_SPEC.md` 与 `Design/COMPONENTS.md`。
+- **构建号自增与发布后冗余产物清理：**
+  - `Resources/Info.plist` 从 `10` 对齐为 `11` 并随本次隔离构建自动递增并同步为 `12`；`scripts/build-app.sh` 在 `Veer` 与 `VeerHelper` 编译成功后自动递增 `CFBundleVersion`（支持 `VEER_BUMP_BUILD=0` / `VEER_BUILD_NUMBER=<n>`，`VEER_SNAPSHOTS=1` 不递增）。
+  - 新增 `scripts/clean-release-artifacts.sh`（支持 `--dry-run` / `--keep-version` / `VEER_DIST_DIR`），`scripts/release.sh --publish` 上传成功后自动执行（`--no-clean` 可跳过），同步更新 `docs/RELEASE.md`。
+- **验证与审查证据：**
+  - `verify.sh`（含 `VEER_MIHOMO_BIN`）通过，727 项全部通过（39/155/397/136），`$TMPDIR` 0 残留、`~/Library/Preferences` 0 新增；
+  - 隔离 `.codex/scripts/snapshots.sh` 中英文、浅深色全套 28 张受影响截图及禁用态复核截图均已人工逐张查验，且 `VEER_SNAPSHOTS=1` 未递增 `CFBundleVersion`；
+  - 独立 `apple-design-review` 审查 **0 Critical、0 Major**，所提 3 项 Minor（禁用态玻璃胶囊、拖拽 `@GestureState` 复位、文档同步）已全部修复并重验通过；
+  - 已在确认 Veer 未运行后用隔离构建 `1.1.0 (12)` 替换 `macos/dist/Veer.app`（旧版 11 备份于 `.codex/local/post-audit-20261209/pre-replace-build-11/`，候选归档于 `macos/dist/builds/2026-12-09-post-audit/`，深度严格签名、`VEER_SNAPSHOT_DIR=0`、Mihomo `v1.19.34` 与 SHA-256 摘要已复核；未启动 App，未公开发布）。
+  - **NOT VERIFIED（需真机/虚拟机）：** 窗口内实时拖拽手势手感、真实订阅与系统代理/TUN、VoiceOver/全键盘导航、`macOS 14` 虚拟机渲染。
+
 ## 四目标审计第 4 批：状态机探索与崩溃/代理竞态修复（2026-12-08，Codex）
 
 依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节（4.2、步骤 7）。至此四目标审计全部四个批次已完成。

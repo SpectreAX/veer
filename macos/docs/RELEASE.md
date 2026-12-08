@@ -6,7 +6,7 @@
 下一次正式发布的版本为 **1.1.0**（2026-11-22 用户确认），包含 [Liquid Glass 第二阶段的全部范围](PLAN.md)。进入发布准备时更新版本号并递增构建号。
 
 - [ ] 按开发计划逐项完成 Liquid Glass 第二阶段的实现和验收。
-- [ ] `Resources/Info.plist` 里提高 `CFBundleShortVersionString`（如 1.0.1）和 `CFBundleVersion`（每次加 1；Sparkle 只比较它）。
+- [ ] `Resources/Info.plist` 里按需提高 `CFBundleShortVersionString`（如 1.1.1）。每次非截图构建（`scripts/build-app.sh`）成功后都会自动将 `CFBundleVersion` 加 1（Sparkle 只比较它）；需要跳过自增可传 `VEER_BUMP_BUILD=0`，固定版本可传 `VEER_BUILD_NUMBER=<n>`。
 - [ ] `swift test` 全部通过（设置 `VEER_MIHOMO_BIN=$PWD/vendor/mihomo`）。
 - [ ] `SnapshotRunner` 截图逐张看过：浅色、深色、中文、英文。
 - [ ] `THIRD_PARTY_NOTICES.md` 和 `licenses/` 与这次打包的内容一致（Mihomo 版本、Sparkle 版本）。
@@ -33,7 +33,7 @@
 
 ## 4. 发布（你确认后再做）
 - [ ] 提交并推送本次源码，确认工作区干净；在准确的发布提交上打 `macos-v<版本>` 并推送标签。不要覆盖已有版本或把迁移的历史标签指向新源码。
-- [ ] `scripts/release.sh --notes dist/notes.html --publish`：在 `SpectreAX/veer` 建 `macos-v<版本>` release，上传 DMG 和 `appcast.xml`；`--verify-tag` 要求远端源码标签已存在。
+- [ ] `scripts/release.sh --notes dist/notes.html --publish`：在 `SpectreAX/veer` 建 `macos-v<版本>` release，上传 DMG 和 `appcast.xml`；`--verify-tag` 要求远端源码标签已存在。上传成功后会自动执行 `scripts/clean-release-artifacts.sh --keep-version <版本>` 清理旧 DMG、旧发布说明/检查清单、历史候选包与截图（传入 `--no-clean` 可跳过；平时可用 `--dry-run` 预览清理项）。
 - [ ] 打开 `https://github.com/SpectreAX/veer/releases/latest/download/appcast.xml`，内容是这次的版本，下载地址指向同仓库同标签的 DMG。
 - [ ] 用上一个版本的 Veer 点“检查更新…”，能看到新版本、下载并安装，重启后“关于”里是新版本。
 
