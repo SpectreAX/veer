@@ -1,5 +1,22 @@
 # Veer macOS handoff
 
+## Four-goal audit, batch 4: state-machine verification & crash/proxy race fix (2026-12-08, Codex)
+
+Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md` (4.2, step 7). Completes all four batches of the four-goal audit.
+
+What changed:
+- Fixed a real crash/system-proxy race in `ProxyStore.coreExited` (`Sources/VeerApp/ProxyStore.swift`): previously `coreExited` called synchronous `restoreSystemProxy()` directly on `@MainActor` (bypassing `systemProxyWork`). When a crash arrived while `setSystemProxy(true)`'s `proxy.enable` was still in flight, `restoreSystemProxy()` ran early and left the Mac's proxy enabled pointing at the dead core. Now `coreExited` resets `systemProxyIsFallback = false` and calls `setSystemProxy(false, remember: false)` before clearing `runningPort`, serializing restore behind in-flight enables on `systemProxyWork` while preserving `state.systemProxy`.
+- Added `CoreLifecycleModelTests` (`Tests/VeerAppTests/CoreLifecycleModelTests.swift`):
+  - Failing-first regression test reproducing the `coreExited` vs in-flight `setSystemProxy(true)` race against a real `ProxyStore` and gated `FakeMacProxy` (failed before fix with `FakeMacProxy` left enabled on port 7890; passes after fix).
+  - Bounded deterministic BFS state-machine explorer (`CoreLifecycleExplorer`) mirroring `ProxyStore`'s lifecycle, profile switch, generation ticket, `coreConfigWork`, and `systemProxyWork`, checking running-profile consistency, zero orphaned proxies, generation fencing, switch rollback, and switch quiescence, plus a mutation self-check catching an unserialized crash-restore bug.
+  - Randomized interleaving property test driving a real `ProxyStore` + `FakeMacProxy` + stub `MihomoController` transport (`80` cases default, `2,000` under `VEER_PROPERTY_DEEP=1`).
+- Added `SerialWorkPropertyTests` (`Tests/VeerProxyTests/SerialWorkPropertyTests.swift`) verifying strict FIFO non-overlapping execution across randomized task delays (`80` cases default, `2,000` under `VEER_PROPERTY_DEEP=1`).
+
+Checks this session:
+- Failing-first: `coreExitWhileSystemProxyEnableIsInFlightRestoresProxyAndKeepsPreference` failed on unfixed `coreExited` (`FakeMacProxy` remained enabled).
+- `VEER_PROPERTY_DEEP=1 swift test --filter "CoreLifecycleModelTests|SerialWorkPropertyTests"`: passed (`2,000` real-store interleavings in 8.5 s, `2,000` `SerialWork` sequences in 30.7 s, BFS invariant check & mutation self-check passed).
+- `verify.sh` with `VEER_MIHOMO_BIN` passed with 721 tests (35 / 155 / 397 / 134, up 5 from 716) and 0 new `veer-*` `$TMPDIR` or `~/Library/Preferences` entries.
+
 ## Four-goal audit, batch 3B: dead code, DNS & region merges, Release snapshot exclusion (2026-12-08, Codex)
 
 Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md` (2.1, 2.2, 2.4, 4.3.3). Finished from Claude's in-progress worktree after quota limit; batch 4 (state-machine exploration) remains.

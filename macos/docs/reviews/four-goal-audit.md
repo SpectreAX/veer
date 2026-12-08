@@ -487,8 +487,7 @@ REQUIREMENTS line 56 says server addresses and subscription links are never sent
 
 ## Decisions (2026-12-08)
 
-The user's answers to this audit, relayed from the session that ran it. Batches 1, 2, 3A and 3B are
-done; 4 (state machines) is not implemented yet.
+The user's answers to this audit, relayed from the session that ran it. Batches 1, 2, 3A, 3B and 4 are all complete.
 
 **Batch 1 (fixed, with failing-first tests):**
 
@@ -556,11 +555,10 @@ done; 4 (state machines) is not implemented yet.
 - 2.2 & 4.3.3 region merge: `Region.infer(from:)` delegates directly to `NodeLocator.locate`, aligning AI grouping and the map (covered by `regionInferenceAgreesWithMapLocator`).
 - 2.4 Release snapshot exclusion & `snapshots.sh` cleanup: gated snapshot code behind `#if DEBUG || VEER_SNAPSHOTS` (verified 0 `VEER_SNAPSHOT_DIR` / `SnapshotRunner` strings and symbols in Release `Veer`) and moved snapshot `UserDefaults` suites into per-scene temp roots cleaned up after capture.
 
-**State machines (step 7).**
+**State machines (step 7), done in batch 4 (2026-12-08):** see PLAN and the handoff for numbers.
 
-- Prefer a deterministic state-machine explorer, or an interleaving property test, in Swift
-  Testing.
-- This replaces the separate TLA+ model proposed in 4.2 and step 7 of section 5.
+- Replaced the separate TLA+ proposal with an in-repo bounded BFS state-machine explorer (`CoreLifecycleExplorer`) plus randomized interleaving tests against real `ProxyStore` (`CoreLifecycleModelTests`) and `SerialWork` (`SerialWorkPropertyTests`), verified with `VEER_PROPERTY_DEEP=1` (2,000 cases).
+- Fixed a real `coreExited` vs in-flight `setSystemProxy(true)` race in `ProxyStore`: `coreExited` now enqueues `setSystemProxy(false, remember: false)` onto `systemProxyWork` before clearing `runningPort` instead of running `restoreSystemProxy()` synchronously, verified by a failing-first test.
 
 ## 6. NOT VERIFIED
 
