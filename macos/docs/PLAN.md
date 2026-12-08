@@ -2,6 +2,18 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 四目标审计第 4 批：状态机探索与崩溃/代理竞态修复（2026-12-08，Codex）
+
+依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节（4.2、步骤 7）。至此四目标审计全部四个批次已完成。
+
+- **修复 `ProxyStore.coreExited` 与在途启用系统代理的竞态：** 此前 `coreExited` 直接在 `@MainActor` 同步调用 `restoreSystemProxy()`（绕过 `systemProxyWork`）；若 `setSystemProxy(true)` 的 `proxy.enable` 正在后台队列执行时内核崩溃，`restoreSystemProxy()` 会提前运行，随后在途 `enable` 把 Mac 系统代理重新指回已死端口。现改为在清空 `runningPort` 前重置 `systemProxyIsFallback = false` 并调用 `setSystemProxy(false, remember: false)`，通过 `systemProxyWork` 串行排在在途启用之后恢复，同时保留用户记忆的 `state.systemProxy` 偏好。
+- **有界确定性 BFS 状态机探索器与随机交错测试（`CoreLifecycleModelTests` / `SerialWorkPropertyTests`）：**
+  - 先失败回归测试：`coreExitWhileSystemProxyEnableIsInFlightRestoresProxyAndKeepsPreference` 在修复前稳定复现真实 `ProxyStore` + `FakeMacProxy` 竞态失败，修复后通过。
+  - `CoreLifecycleExplorer`：对启停、切配置、generation 代次票据、`coreConfigWork` 与 `systemProxyWork` 队列做有界 BFS 穷举，验证运行配置一致性、崩溃/停止后无残留代理、旧代次不越界、失败回滚与切配置可收敛，并附带故意绕过 `systemProxyWork` 的变异自检测试。
+  - 随机交错性质测试：用 `Gen` 驱动真实 `ProxyStore` + `FakeMacProxy` + 内存 `MihomoController` 传输以及 `SerialWork` 严格 FIFO 无重叠执行（默认 80 例，`VEER_PROPERTY_DEEP=1` 跑 2,000 例）。
+
+验证：先失败验证通过；`VEER_PROPERTY_DEEP=1 swift test --filter "CoreLifecycleModelTests|SerialWorkPropertyTests"` 通过（4 + 1 项，分别 8.5 s 与 30.7 s）；`verify.sh`（带 `VEER_MIHOMO_BIN`）通过，721 项（35/155/397/134，较 716 项 +5），`$TMPDIR` 与 `~/Library/Preferences` 均 0 新增残留。
+
 ## 四目标审计第 3B 批：清理死代码、合并 DNS 与地区检测、Release 剥离截图脚手架（2026-12-08，Codex 接续 Claude）
 
 依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节（2.1、2.2、2.4、4.3.3）。状态机探索留给第 4 批。

@@ -218,7 +218,7 @@ final class ProxyStore {
     /// Close open connections after a profile switch, a routing change or a node switch, so they
     /// reconnect the new way instead of staying on the old route.
     var reconnectAfterChanges: Bool { didSet { defaults.set(reconnectAfterChanges, forKey: "reconnectAfterChanges") } }
-    @ObservationIgnored private let systemProxyWork = SerialWork()
+    @ObservationIgnored let systemProxyWork = SerialWork()
     /// Changes gone from "my routing", for the Agent, whose conversations can still undo them.
     @ObservationIgnored var editsRemoved: (([UUID]) -> Void)?
     /// The last "my routing" change on its way into the running core, to wait for before saying it took.
@@ -264,14 +264,14 @@ final class ProxyStore {
     /// `coreRevision` when the core running now started.
     @ObservationIgnored var runningCoreRevision = 0
     @ObservationIgnored let defaults: UserDefaults
-    @ObservationIgnored private var core: CoreRunning?
+    @ObservationIgnored var core: CoreRunning?
     /// The latest start of the core, step by step (`StartupTimeline`); also in the diagnostics bundle.
     @ObservationIgnored var startup: StartupTimeline?
-    @ObservationIgnored private(set) var controller: MihomoController?
+    @ObservationIgnored var controller: MihomoController?
     /// The running core's controller port and secret, kept for reloads.
-    @ObservationIgnored private var controllerAccess: (port: Int, secret: String)?
+    @ObservationIgnored var controllerAccess: (port: Int, secret: String)?
     /// The port the running core listens on; a changed setting applies at the next start.
-    @ObservationIgnored private var runningPort: Int?
+    @ObservationIgnored var runningPort: Int?
     var proxyPort: Int { runningPort ?? settings.mixedPort }
     @ObservationIgnored private var trafficTask: Task<Void, Never>?
     @ObservationIgnored private var logTask: Task<Void, Never>?
@@ -788,12 +788,13 @@ final class ProxyStore {
         core?.stop()
     }
 
-    private func coreExited(status: Int32, log: [String]) {
+    func coreExited(status: Int32, log: [String]) {
         guard core != nil else { return }
         resetDelays()
         switchingTo = nil
         committedProfileID = nil
-        if systemProxyOn { restoreSystemProxy() }
+        systemProxyIsFallback = false
+        if systemProxyOn { setSystemProxy(false, remember: false) }
         trafficTask?.cancel()
         logTask?.cancel()
         connectionsTask?.cancel()
