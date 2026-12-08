@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 struct ExecutionModeTests {
     static func item(_ kind: ChangeItem.Kind, url: String? = nil) -> ChangeItem {

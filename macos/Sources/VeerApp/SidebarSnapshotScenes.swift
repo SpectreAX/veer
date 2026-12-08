@@ -1,3 +1,4 @@
+#if DEBUG || VEER_SNAPSHOTS
 import SwiftUI
 
 extension SnapshotRunner {
@@ -49,3 +50,4 @@ extension SnapshotRunner {
         return store
     }
 }
+#endif

@@ -5,10 +5,10 @@
 set -eu
 cd "${0:A:h}/.."
 
-binary="$PWD/dist/Veer.app/Contents/MacOS/Veer"
+binary="$PWD/dist/VeerSnapshots.app/Contents/MacOS/Veer"
 # A binary without snapshot mode would run on the user's real data and restore their last state.
 if [[ ! -x "$binary" ]] || ! strings "$binary" | grep -q VEER_SNAPSHOT_DIR; then
-  print -u2 "dist/Veer.app 不存在或不支持截图模式，请先运行 scripts/build-app.sh。"
+  print -u2 "dist/VeerSnapshots.app 不存在或不支持截图模式，请先运行 VEER_SNAPSHOTS=1 scripts/build-app.sh。"
   exit 1
 fi
 

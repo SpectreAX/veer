@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// Regression tests for the defects in docs/TEST_REPORT_2026-10-19.md (D1–D12).
 struct AuditFixTests {

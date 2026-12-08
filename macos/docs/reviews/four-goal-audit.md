@@ -487,8 +487,8 @@ REQUIREMENTS line 56 says server addresses and subscription links are never sent
 
 ## Decisions (2026-12-08)
 
-The user's answers to this audit, relayed from the session that ran it. Batches 1, 2 and 3A are
-done; 3B (deletion, merges, the Release snapshot split) and 4 (state machines) are not implemented yet.
+The user's answers to this audit, relayed from the session that ran it. Batches 1, 2, 3A and 3B are
+done; 4 (state machines) is not implemented yet.
 
 **Batch 1 (fixed, with failing-first tests):**
 
@@ -548,6 +548,13 @@ done; 3B (deletion, merges, the Release snapshot split) and 4 (state machines) a
   attachments. Each was mutation-checked.
 - 4.3.4 as decided above. The link property also found that links glued to Chinese text were not
   recognised at all, and so were sent whole; fixed.
+
+**Batch 3B (done, 2026-12-08):** see PLAN and the handoff for numbers.
+
+- 2.1 & Decisions: deleted the uncalled production code (`VisualChanges`, `ConfigDiff`, `ColumnFit`, `RuleSetCounter`, `migrateLegacy`, etc.) and dead tests; moved `SampleConfig` and `locateOneByOne` into test targets (~935 net lines removed from `macos/Sources/`).
+- 2.2 DNS merge: consolidated `DNSLookup.swift` into `DNSWire.swift` / `DNSClient` (`DNSEndpoint.configured(in:)`, `DNSClient.udp/system/defaultDoH`).
+- 2.2 & 4.3.3 region merge: `Region.infer(from:)` delegates directly to `NodeLocator.locate`, aligning AI grouping and the map (covered by `regionInferenceAgreesWithMapLocator`).
+- 2.4 Release snapshot exclusion & `snapshots.sh` cleanup: gated snapshot code behind `#if DEBUG || VEER_SNAPSHOTS` (verified 0 `VEER_SNAPSHOT_DIR` / `SnapshotRunner` strings and symbols in Release `Veer`) and moved snapshot `UserDefaults` suites into per-scene temp roots cleaned up after capture.
 
 **State machines (step 7).**
 

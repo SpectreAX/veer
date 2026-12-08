@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// The Agent's card shows where a few domains go before and after a change, decided the same way as
 /// Route Test.

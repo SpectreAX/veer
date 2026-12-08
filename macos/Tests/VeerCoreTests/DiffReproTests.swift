@@ -1,5 +1,6 @@
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 struct DiffReproTests {
     @Test func secondRuleSetDiffIsMinimal() throws {

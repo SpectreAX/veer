@@ -60,10 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Read now: a static is set on first use, which would otherwise be after a change.
         _ = AppLanguage.launched
         StraySidebarItems.start()
+        #if DEBUG || VEER_SNAPSHOTS
         if let directory = ProcessInfo.processInfo.environment["VEER_SNAPSHOT_DIR"] {
             SnapshotRunner.run(into: URL(fileURLWithPath: directory))
             return
         }
+        #endif
         Self.store.launch()
         Updater.shared.start()
         HotKeyCenter.shared.perform = Self.perform
@@ -90,29 +92,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        #if DEBUG || VEER_SNAPSHOTS
         // A snapshot run's two stores are throwaway placeholders (`makeStore`); nothing to keep.
-        guard !Self.isSnapshotRun(ProcessInfo.processInfo.environment) else { return }
+        if Self.isSnapshotRun(ProcessInfo.processInfo.environment) {
+            Self.store.defaults.synchronize()
+            Self.agent.defaults.synchronize()
+            try? FileManager.default.removeItem(at: Self.store.paths.root)
+            return
+        }
+        #endif
         Self.agent.flush()
         Self.store.shutdown()
     }
 
+    #if DEBUG || VEER_SNAPSHOTS
     nonisolated static func isSnapshotRun(_ environment: [String: String]) -> Bool {
         environment["VEER_SNAPSHOT_DIR"] != nil
     }
+    #endif
 
     /// The store behind the app's own scenes: the main window, the menu bar and Settings open in
     /// a snapshot run too. There they get an empty store in a throwaway folder, with defaults of
     /// its own, no core and a system proxy that does nothing, so the run never reads or writes the
     /// person's profiles or preferences. The snapshots themselves draw stores of their own.
     static func makeStore(_ environment: [String: String]) -> ProxyStore {
-        isSnapshotRun(environment) ? SnapshotRunner.sample(profiles: false) : ProxyStore()
+        #if DEBUG || VEER_SNAPSHOTS
+        if isSnapshotRun(environment) { return SnapshotRunner.sample(profiles: false) }
+        #endif
+        return ProxyStore()
     }
 
     /// As `makeStore`: in a snapshot run, no saved conversations, settings or keys are read.
     static func makeAgent(proxy: ProxyStore, _ environment: [String: String]) -> AgentStore {
+        #if DEBUG || VEER_SNAPSHOTS
         guard isSnapshotRun(environment) else { return AgentStore(proxy: proxy) }
         return AgentStore(proxy: proxy, keyStore: FileKeyStore(url: proxy.paths.secrets),
-                          defaults: UserDefaults(suiteName: "veer-snapshot-agent-\(UUID().uuidString)")!, persist: false)
+                          defaults: UserDefaults(suiteName: proxy.paths.root.appendingPathComponent("agent-defaults").path)!,
+                          persist: false)
+        #else
+        return AgentStore(proxy: proxy)
+        #endif
     }
 
     // MARK: Edit › Find

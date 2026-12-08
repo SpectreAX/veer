@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 struct SubscriptionMetadataTests {
     @Test func namesComeFromProfileTitleThenFilename() {
@@ -102,10 +103,9 @@ struct ProfileAnalysisTests {
         #expect(group.members.map(\.kind) == [.missing, .builtin])
     }
 
-    @Test func foldsIntoOtherAndFormatsPercent() {
+    @Test func foldsIntoOther() {
         let counts = (1...8).map { ProfileAnalysis.Count(label: "T\($0)", count: 9 - $0) }
         let folded = counts.top(5)
         #expect(folded.top.count == 5 && folded.otherCount == 3 + 2 + 1 && folded.otherLabels == 3)
-        #expect(percentLabel(1, of: 364) == "<1%" && percentLabel(225, of: 364) == "62%" && percentLabel(0, of: 0) == "0%")
     }
 }

@@ -223,18 +223,6 @@ extension ProxyStore {
         try await setAppRules(rules, for: id, undo: manager, actionName: String(localized: "修改应用规则"))
     }
 
-    /// Adds or replaces the rule for an app (one rule per app), keeping its place in the order.
-    func setAppRule(_ rule: AppRule, for id: UUID) async throws {
-        var rules = appRules(of: id)
-        if let index = rules.firstIndex(where: { $0.id == rule.id || $0.app.id == rule.app.id && $0.app.root == rule.app.root }) {
-            rules[index] = AppRule(id: rules[index].id, app: rule.app, target: rule.target, domains: rule.domains, enabled: rule.enabled,
-                                   source: rule.source, createdAt: rules[index].createdAt)
-        } else {
-            rules.append(rule)
-        }
-        try await setAppRules(rules, for: id)
-    }
-
     /// Closes the open connections from an app's processes, so they reconnect by the new rules.
     @discardableResult func reconnect(_ app: AppIdentity) async -> Int {
         guard let controller, let list = try? await controller.connections() else { return 0 }

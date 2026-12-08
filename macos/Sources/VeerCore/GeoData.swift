@@ -619,15 +619,6 @@ public enum GeoDataFile: String, Sendable, CaseIterable, Identifiable {
         case .asn: "ASN 数据库（GeoLite2-ASN.mmdb）"
         }
     }
-
-    /// Approximate size, shown before downloading.
-    public var approximateSize: String {
-        switch self {
-        case .geosite: "约 4 MB"
-        case .geoip: "约 17 MB"
-        case .asn: "约 9 MB"
-        }
-    }
 }
 
 /// Downloads a file to a temporary location. Replaced in tests.

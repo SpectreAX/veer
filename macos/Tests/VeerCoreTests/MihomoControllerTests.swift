@@ -41,18 +41,6 @@ struct MihomoControllerTests {
         #expect(throws: EditorError.self) { try MihomoController.validate("http://127.0.0.1:9090/?secret=x") }
     }
 
-    @Test func ruleUpdateSupportIsProbedWithoutSideEffects() async throws {
-        let core = FakeCore()
-        let controller = MihomoController(base: URL(string: "http://127.0.0.1:9090")!, secret: "s", transport: core.transport)
-        core.answers["PUT /rules"] = (400, #"{"message":"Body invalid"}"#)
-        #expect(try await controller.supportsRuleUpdate())
-        core.answers["PUT /rules"] = (405, "")
-        #expect(try await controller.supportsRuleUpdate() == false)
-        // The probe body is not JSON, so a core with the endpoint changes nothing.
-        #expect(core.requests.allSatisfy { String(data: $0.httpBody ?? Data(), encoding: .utf8) == "probe" })
-        #expect(core.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer s" })
-    }
-
     @Test func applySendsTheDraftAndRestoreReloadsTheCoresOwnFile() async throws {
         let core = FakeCore()
         core.answers["PUT /rules"] = (204, "")
@@ -120,7 +108,5 @@ struct MihomoControllerRuntimeTests {
         #expect(try await controller.mode() == "rule")
         try await controller.setMode("global")
         #expect(String(data: core.requests.last?.httpBody ?? Data(), encoding: .utf8) == #"{"mode":"global"}"#)
-        let totals = try await controller.trafficTotals()
-        #expect(totals.upload == 10 && totals.download == 2048)
     }
 }

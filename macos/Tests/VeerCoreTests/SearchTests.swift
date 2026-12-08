@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// Answers GitHub tree requests and search requests from fixed bodies, recording every request.
 final class RoutedTransport: AITransport, @unchecked Sendable {

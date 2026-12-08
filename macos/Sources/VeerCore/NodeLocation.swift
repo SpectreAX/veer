@@ -161,11 +161,7 @@ public enum NodeLocator {
         }
     }
 
-    /// The matching as it was, one expression per place and kind: what `locate` must agree with.
-    static func locateOneByOne(_ name: String) -> String? {
-        flag(in: name) ?? earliest(in: name, entries: chineseOneByOne) ?? earliest(in: name, entries: englishOneByOne)
-            ?? earliest(in: name, entries: codesOneByOne)
-    }
+    /// Matching one expression per place and kind stays in tests via `oneByOne(_:)`.
 
     private struct Cached { let value: String? }
 
@@ -188,9 +184,6 @@ public enum NodeLocator {
             self.codes = codes
         }
     }
-
-    /// Every region Veer can place.
-    public static var allPlaces: [Place] { places }
 
     private static let placesByCode = Dictionary(uniqueKeysWithValues: table.map { ($0.place.code, $0.place) })
 

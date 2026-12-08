@@ -1,5 +1,20 @@
 # Veer macOS handoff
 
+## Four-goal audit, batch 3B: dead code, DNS & region merges, Release snapshot exclusion (2026-12-08, Codex)
+
+Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md` (2.1, 2.2, 2.4, 4.3.3). Finished from Claude's in-progress worktree after quota limit; batch 4 (state-machine exploration) remains.
+
+What changed:
+- Deleted uncalled production code (2.1 + Decisions): `VisualChanges.swift`, `ConfigDiff.swift`, `ColumnFit.swift`, `RuleSetCounter.swift`, `RecentConnections` enum, `MapDots`, `ChartPalette`, `ComingLaterView`, `ProxyStore.setAppRule`, `MihomoController.supportsRuleUpdate` / `trafficTotals`, `AIProviders.migrateLegacy`, and unused helpers/tokens, plus their dead tests. Moved `SampleConfig.swift` and `NodeLocator.locateOneByOne` out of `Sources/VeerCore` into `Tests/VeerTestSupport` / `VeerCoreTests`; removed `NodeLocator.allPlaces` in favor of `NodeLocator.places`. Net reduction in `macos/Sources/`: ~935 lines (240 insertions, 1,175 deletions).
+- Merged DNS clients (`DNSLookup.swift` deleted into `DNSWire.swift`): moved `configured(in:)`, `udp`, `system`, and `Once` onto `DNSEndpoint` / `DNSClient` (with `DNSClient.defaultDoH`), updated `DomainCheck`, `DNSView`, and `RouteTestView`, and consolidated tests into `DNSWireTests`.
+- Unified place/region detection (2.2 + 4.3.3): deleted `Region.namePattern` and `InferenceCache` in `Models.swift`; `Region.infer(from:)` now delegates directly to `NodeLocator.locate`, aligning AI region grouping with the map (`Region.infer("日本-美国 中转") == .jp`, `"North Korea"` → `.unknown` for AI / `"KP"` on map). Added `regionInferenceAgreesWithMapLocator` property test in `ImportPropertyTests`.
+- Excluded snapshot scaffolding from Release builds (2.4) & fixed `snapshots.sh` plist leaks: wrapped `SnapshotRunner.swift`, `SidebarSnapshotScenes.swift`, `VeerApp.swift` / `MenuBarContent.swift` snapshot hooks, and `VeerPaths.usesKeychain` `VEER_SNAPSHOT_DIR` guard in `#if DEBUG || VEER_SNAPSHOTS`; moved `SnapshotRunner` agent/view `UserDefaults` suites into path-named files inside each scene's temp root and removed the root after capture; `build-app.sh` builds `VeerSnapshots.app` under `VEER_SNAPSHOTS=1` and asserts `VEER_SNAPSHOT_DIR` is absent from Release `dist/Veer.app`.
+
+Checks this session:
+- `verify.sh` passed with 716 tests (35 / 154 / 397 / 130, down from 741 after removing dead-code tests; +1 new property test) and 0 new `veer-*` entries in `$TMPDIR` or `~/Library/Preferences`.
+- `swift build -c release --product Veer` succeeded: `strings` has `0` matches for `VEER_SNAPSHOT_DIR` and `0` matches for `SnapshotRunner`; `nm -gU` has `0` matches for `SnapshotRunner`.
+- Isolated smoke run of `.codex/scripts/snapshots.sh` (`VEER_SNAPSHOT_LANGUAGES=zh-Hans VEER_SNAPSHOT_APPEARANCE=light VEER_SNAPSHOT_SCENES=01`) rendered `01-onboarding-add-light.png`, `33-tun-install-light.png`, and `33-tun-approve-light.png` with 0 new `veer-*` `$TMPDIR` folders or `~/Library/Preferences` plists.
+
 ## Four-goal audit, batch 3A: shared property harness, core properties, attachment link policy (2026-12-08, Claude)
 
 Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md` (3.2, 4.1, 4.3.4). Evidence: `.codex/local/batch3a-20261208/`. Dead code, DNS and region merges, the Release snapshot split and `snapshots.sh` plist cleanup are batch 3B; state-machine exploration is batch 4.

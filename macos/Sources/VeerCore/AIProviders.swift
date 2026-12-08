@@ -186,8 +186,6 @@ public struct AISettings: Sendable, Codable, Equatable {
     public var thinkingLevel: ThinkingLevel
     /// The service's model list, from "从服务获取".
     public var fetchedModels: [String]
-    /// Pre-2026-10-19 settings stored a separate reasoning model; used once to migrate.
-    public private(set) var legacyReasoningModel: String?
 
     public init(provider: AIProvider = .deepSeek, baseURL: String? = nil, model: String? = nil, thinkingLevel: ThinkingLevel = .off) {
         self.provider = provider
@@ -198,7 +196,7 @@ public struct AISettings: Sendable, Codable, Equatable {
         replaceRetiredModel()
     }
 
-    enum CodingKeys: String, CodingKey { case preset, baseURL, model, thinkingLevel, thinking, fetchedModels, reasoningModel }
+    enum CodingKeys: String, CodingKey { case preset, baseURL, model, thinkingLevel, thinking, fetchedModels }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -214,8 +212,6 @@ public struct AISettings: Sendable, Codable, Equatable {
             thinkingLevel = thinking || style == .intrinsic ? .high : .off
         } else {
             thinkingLevel = .off
-            legacyReasoningModel = try container.decodeIfPresent(String.self, forKey: .reasoningModel)
-                ?? provider.catalog.first { $0.style == .intrinsic }?.model ?? ""
         }
         replaceRetiredModel()
     }
@@ -227,15 +223,6 @@ public struct AISettings: Sendable, Codable, Equatable {
         try container.encode(model, forKey: .model)
         try container.encode(thinkingLevel, forKey: .thinkingLevel)
         try container.encode(fetchedModels, forKey: .fetchedModels)
-    }
-
-    /// Settings saved before thinking became part of the model choice. `deepThinking` was the old toggle.
-    public mutating func migrateLegacy(deepThinking: Bool) {
-        defer { legacyReasoningModel = nil }
-        guard let legacy = legacyReasoningModel, deepThinking else { return }
-        if !legacy.isEmpty { model = legacy }
-        thinkingLevel = .high
-        replaceRetiredModel()
     }
 
     private mutating func replaceRetiredModel() {

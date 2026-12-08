@@ -29,7 +29,12 @@ struct MenuBarLabel: View {
                 DockPresence.windowOpened()
             }
             // Where the Agent was when Veer last quit; not in snapshots, which draw stores of their own.
-            if store.agentPresentation == .detached, !AppDelegate.isSnapshotRun(ProcessInfo.processInfo.environment) {
+            #if DEBUG || VEER_SNAPSHOTS
+            let opensAgent = !AppDelegate.isSnapshotRun(ProcessInfo.processInfo.environment)
+            #else
+            let opensAgent = true
+            #endif
+            if store.agentPresentation == .detached, opensAgent {
                 store.openAgentWindow()
             }
         }

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 func regionsOfSample() -> [String: Region] {
     let doc = try! ConfigDocument.parse(SampleConfig.text)

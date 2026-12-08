@@ -4,6 +4,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 @testable import VeerCore
+import VeerTestSupport
 
 struct AttachmentSanitizerTests {
     @Test(arguments: [

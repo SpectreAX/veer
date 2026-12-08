@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 struct DomainCheckTests {
     /// `cn` covers bilibili.com and hdslb.com but not the video CDN, so it falls to MATCH.

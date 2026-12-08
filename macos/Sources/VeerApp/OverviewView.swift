@@ -103,7 +103,6 @@ nonisolated enum OverviewArrangement: Equatable, Sendable {
     }
 
     var stacksRows: Bool { self != .columns }
-    var stacksPairs: Bool { self == .stackedPairs }
 }
 
 /// Chooses and measures the card rows in the same layout pass as the real width proposal.

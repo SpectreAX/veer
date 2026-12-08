@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 struct InstructionLookupTests {
     /// A geodata folder with jal / google sets, a cn geoip list and one ASN network (1.1.1.0/24).

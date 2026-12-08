@@ -92,14 +92,6 @@ import Testing
         #expect(PanelRevealLayout.pageWidth(total: 300, panelWidth: 380, reveal: 1) == 0)
     }
 
-    @Test func olderInvalidPanelWidthsUseTheOriginalDefault() {
-        for width in [0.0, 700, -.infinity, .infinity, .nan] {
-            #expect(PanelSplitMetrics.width(width) == 380)
-        }
-        #expect(PanelSplitMetrics.width(320) == 320)
-        #expect(PanelSplitMetrics.width(520) == 520)
-    }
-
     @Test func pageChangesRemoveTheHiddenPanelWithoutWaitingForASpring() async throws {
         let measurement = Measurement()
         measurement.presented = true

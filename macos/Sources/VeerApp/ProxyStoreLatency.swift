@@ -116,10 +116,6 @@ extension ProxyStore {
         return delays
     }
 
-    /// A member's delay now: the latest result, else what its group last said. Read as a menu is
-    /// made, without observing anything.
-    func delayState(for member: Group.Member) -> NodeDelay { delays[member.name] ?? member.state }
-
     /// Results reach the cells a few times a second, not once per node, and only the cells of the
     /// nodes that changed. The groups themselves take them once, when a run ends (`now`): a new
     /// `groups` redraws every group, its menu and its tiles, which several times a second made the
