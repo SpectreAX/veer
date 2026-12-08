@@ -69,7 +69,9 @@ public enum EditReplay {
     }
 
     /// Applies `edits` to `text` in order. Each new group, with the changes that point to it, is
-    /// applied as one step; every other operation on its own, so one conflict costs only itself.
+    /// translated as one bundle; every other operation on its own, so one conflict costs only itself.
+    /// The bundles that translate are then applied together, in the order of the plan, as the edit
+    /// was first written.
     public static func replay(_ edits: [Edit], onto text: String, regionOverrides: [String: Region] = [:]) -> Result {
         var current = text
         var results: [EditResult] = []
@@ -81,65 +83,127 @@ public enum EditReplay {
         }
 
         for edit in edits {
-            let origin = try? ConfigDocument.parse(edit.base)
             var outcomes: [Int: Outcome] = [:]
-            for bundle in bundles(of: edit) {
-                guard let document = try? ConfigDocument.parse(current) else {
-                    for index in bundle { outcomes[index] = .conflict(String(localized: "新内容无法解析。")) }
-                    continue
-                }
-                var operations: [EditPlan.Operation] = []
-                var positions: [Int] = []
-                var notes: [Int: String] = [:]
-                var failure: String?
-                for index in bundle {
-                    switch translate(edit.plan.operations[index], item: edit.items.first { $0.id == index },
-                                     origin: origin, into: document, renamed: renamed, newGroupIDs: newGroupIDs(in: edit.plan)) {
-                    case .operation(let operation, let note):
-                        operations.append(operation)
-                        positions.append(index)
-                        if let note { notes[index] = note }
-                    case .skip(let reason):
-                        outcomes[index] = .unchanged(reason)
-                    case .fail(let reason):
-                        failure = failure ?? reason
-                        outcomes[index] = .conflict(reason)
-                    }
-                }
-                if let failure {
-                    // A group and the changes pointing to it stand or fall together.
-                    for index in positions { outcomes[index] = .conflict(failure) }
-                    continue
-                }
-                guard !operations.isEmpty else { continue }
-                do {
-                    let result = try PlanApplier.apply(EditPlan(operations: operations), to: document,
-                                                       regions: regions(for: document, overrides: regionOverrides), verification: verification)
-                    for (offset, index) in positions.enumerated() {
-                        if !result.changed {
-                            outcomes[index] = .unchanged(String(localized: "新内容里已经是这样了。"))
-                        } else if let note = notes[index] {
-                            outcomes[index] = .adjusted(note)
-                        } else {
-                            outcomes[index] = .applied
-                        }
-                        if case .group = operations[offset], let original = edit.items.first(where: { $0.id == index })?.group?.name,
-                           let created = result.items.first(where: { $0.id == offset })?.group?.name, created != original {
-                            renamed[original] = created
-                            outcomes[index] = .adjusted(String(localized: "新内容里已有同名出口，这次新建为“\(created)”。"))
-                        }
-                    }
-                    current = result.candidate
-                } catch {
-                    let reason = (error as? EditorError)?.message ?? String(localized: "无法应用。")
-                    for index in positions { outcomes[index] = .conflict(reason) }
-                }
+            if let document = try? ConfigDocument.parse(current) {
+                let steps = translate(edit, into: document, renamed: renamed, outcomes: &outcomes)
+                let context = ApplyContext(document: document, regions: regions(for: document, overrides: regionOverrides), verification: verification)
+                if let candidate = apply(steps, of: edit, in: context, renamed: &renamed, outcomes: &outcomes) { current = candidate }
+            } else {
+                for index in bundles(of: edit).joined() { outcomes[index] = .conflict(String(localized: "新内容无法解析。")) }
             }
             let items = edit.items.filter { edit.accepted.contains($0.id) }.sorted { $0.id < $1.id }
                 .map { ItemResult(item: $0, outcome: outcomes[$0.id] ?? .conflict(String(localized: "无法应用。"))) }
             results.append(EditResult(id: edit.id, prompt: edit.prompt, items: items))
         }
         return Result(text: current, edits: results)
+    }
+
+    // MARK: Applying
+
+    /// One bundle's operations, translated into the text being replayed onto.
+    private struct Step {
+        var operations: [EditPlan.Operation] = []
+        /// Each operation's index in the edit's plan.
+        var positions: [Int] = []
+        var notes: [Int: String] = [:]
+    }
+
+    private struct ApplyContext {
+        let document: ConfigDocument
+        let regions: [String: Region]
+        let verification: [String: RuleSetVerification]
+
+        func apply(_ operations: [EditPlan.Operation]) throws -> ApplyResult {
+            try PlanApplier.apply(EditPlan(operations: operations), to: document, regions: regions, verification: verification)
+        }
+    }
+
+    /// Translates each bundle on its own; a bundle that cannot be translated is a conflict.
+    private static func translate(_ edit: Edit, into document: ConfigDocument, renamed: [String: String], outcomes: inout [Int: Outcome]) -> [Step] {
+        let origin = try? ConfigDocument.parse(edit.base)
+        let newGroups = newGroupIDs(in: edit.plan)
+        var steps: [Step] = []
+        for bundle in bundles(of: edit) {
+            var step = Step()
+            var failure: String?
+            for index in bundle {
+                switch translate(edit.plan.operations[index], item: edit.items.first { $0.id == index },
+                                 origin: origin, into: document, renamed: renamed, newGroupIDs: newGroups) {
+                case .operation(let operation, let note):
+                    step.operations.append(operation)
+                    step.positions.append(index)
+                    if let note { step.notes[index] = note }
+                case .skip(let reason):
+                    outcomes[index] = .unchanged(reason)
+                case .fail(let reason):
+                    failure = failure ?? reason
+                    outcomes[index] = .conflict(reason)
+                }
+            }
+            if let failure {
+                // A group and the changes pointing to it stand or fall together.
+                for index in step.positions { outcomes[index] = .conflict(failure) }
+            } else if !step.operations.isEmpty {
+                steps.append(step)
+            }
+        }
+        return steps
+    }
+
+    /// Applies the steps in one pass, in plan order: applied one at a time, new rules would each go to
+    /// the top and come back reversed. A step that fails on its own is left out as a conflict first,
+    /// so it costs only itself. Returns the new text, or nil when nothing was applied.
+    private static func apply(_ steps: [Step], of edit: Edit, in context: ApplyContext,
+                              renamed: inout [String: String], outcomes: inout [Int: Outcome]) -> String? {
+        let (kept, unchanged) = steps.count > 1 ? trial(steps, in: context, outcomes: &outcomes) : (steps, [])
+        let ordered = kept.flatMap { zip($0.positions, $0.operations) }.sorted { $0.0 < $1.0 }
+        guard !ordered.isEmpty else { return nil }
+        let result: ApplyResult
+        do {
+            result = try context.apply(ordered.map(\.1))
+        } catch {
+            for (index, _) in ordered { outcomes[index] = .conflict(reason(error)) }
+            return nil
+        }
+        let notes = kept.reduce(into: [Int: String]()) { $0.merge($1.notes) { first, _ in first } }
+        for (offset, (index, operation)) in ordered.enumerated() {
+            if !result.changed || unchanged.contains(index) {
+                outcomes[index] = .unchanged(String(localized: "新内容里已经是这样了。"))
+            } else {
+                outcomes[index] = notes[index].map { .adjusted($0) } ?? .applied
+            }
+            if case .group = operation, let created = renaming(index, at: offset, of: edit, in: result, renamed: &renamed) {
+                outcomes[index] = .adjusted(String(localized: "新内容里已有同名出口，这次新建为“\(created)”。"))
+            }
+        }
+        return result.candidate
+    }
+
+    /// Applies each step alone: one that fails is a conflict and left out, and one that changes nothing
+    /// gives its plan positions as unchanged.
+    private static func trial(_ steps: [Step], in context: ApplyContext, outcomes: inout [Int: Outcome]) -> (kept: [Step], unchanged: Set<Int>) {
+        var kept: [Step] = [], unchanged = Set<Int>()
+        for step in steps {
+            do {
+                if try !context.apply(step.operations).changed { unchanged.formUnion(step.positions) }
+                kept.append(step)
+            } catch {
+                for index in step.positions { outcomes[index] = .conflict(reason(error)) }
+            }
+        }
+        return (kept, unchanged)
+    }
+
+    /// The name a new group got because the text already had its name, recorded so later edits follow it.
+    private static func renaming(_ index: Int, at offset: Int, of edit: Edit, in result: ApplyResult, renamed: inout [String: String]) -> String? {
+        guard let original = edit.items.first(where: { $0.id == index })?.group?.name,
+              let created = result.items.first(where: { $0.id == offset })?.group?.name, created != original else { return nil }
+        renamed[original] = created
+        return created
+    }
+
+    private static func reason(_ error: Error) -> String {
+        (error as? EditorError)?.message ?? String(localized: "无法应用。")
     }
 
     // MARK: Translation

@@ -485,6 +485,56 @@ REQUIREMENTS line 56 says server addresses and subscription links are never sent
 | 8. Merge DNS clients and place detectors (2.2) | deletion + bug 4.3.3 | 1–2 days | ~220 lines, one answer for regions |
 | 9. Decide 4.3.4, `migrateLegacy`, `RuleSetCounter`, features in 2.5 | product | — | — |
 
+## Decisions (2026-12-08)
+
+The user's answers to this audit, relayed from the session that ran it. Batch 1 is done; the rest
+are recorded here for later batches and are not implemented yet.
+
+**Batch 1 (fixed, with failing-first tests):**
+
+- 4.3.1 replay order. Each bundle is still translated on its own, so a conflict costs only that
+  bundle. The bundles that translate are then applied together, in plan order, in one
+  `PlanApplier.apply` pass. A bundle that fails when applied alone is left out as a conflict
+  before that pass. Replay no longer reverses rules from one proposal.
+- 4.4 `VEER_GEODATA`. `MihomoValidator.locateGeodata()` reads only the environment variable.
+  An empty value means none, and it never falls back to `~/Library/Application Support/Veer/core`.
+  The app passes its core's folder itself: `AgentStore` gives its engine
+  `MihomoValidator(geodata: proxy.paths.core)`, and `ProxyStoreAppRouting` already did.
+- 4.3.2 `readableUnicode`. A small scanner (`YAMLEscapeDecoder`) decodes `\UXXXXXXXX` only inside
+  double-quoted scalars. Plain and single-quoted scalars, comments and block scalars keep their text.
+- `Tests/VeerCoreTests/Support/Gen.swift`: the in-repo generator harness from 3.2. It is seeded
+  (`VEER_PROPERTY_SEED`), has a deep mode (`VEER_PROPERTY_DEEP=1`, 25 times the cases) and shrinks
+  greedily. Properties for replay order and idempotence, and for `readableUnicode` meaning and
+  readability.
+  - Do/undo/redo is not in this batch. `ReversibleChanges` is in `VeerProxy` and the harness is in
+    `VeerCoreTests`; it comes with the properties of 4.1, when the harness is shared.
+
+**Attachments (4.3.4).**
+
+- Keep the host of an ordinary web URL, because routing questions need it.
+- Redact the whole URL in three cases:
+  - it carries `user:pass@` proxy credentials;
+  - it matches a subscription-link pattern;
+  - its host is one of the saved subscriptions' hosts.
+- Align `SPEC.md` and `REQUIREMENTS.md` to that rule.
+
+**Deletion.**
+
+- Delete `AIProviders.migrateLegacy`. Delete `RuleSetCounter` if it is still unused.
+- Do not cut user features to reach a 50% target. Delete only code proven dead or duplicated.
+- Keep the snapshot scaffolding (2.4) out of the Release binary.
+
+**Slow tests.**
+
+- Keep the 8 slow real-core tests in `verify.sh` by default.
+- In the speed batch, find why `theCountFollowsTheWidthDownAndBackUp` takes 8.1 s.
+
+**State machines (step 7).**
+
+- Prefer a deterministic state-machine explorer, or an interleaving property test, in Swift
+  Testing.
+- This replaces the separate TLA+ model proposed in 4.2 and step 7 of section 5.
+
 ## 6. NOT VERIFIED
 
 - **Cold-cache launch** (after a reboot or `purge`): not run; the launch figures are warm.
