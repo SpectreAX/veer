@@ -5,6 +5,7 @@ import Testing
 @MainActor struct CoreStartNetworkNoticeTests {
     @Test func theNoticeReflectsWhatStartingCanEnable() {
         let store = SnapshotRunner.sample()
+        defer { TestFiles.remove(store.paths.root) }
         #expect(store.coreStartNetworkNotice == nil)
 
         store.systemProxyRemembered = true
@@ -19,6 +20,7 @@ import Testing
 
     @Test func thereIsNoStartNoticeWithoutAProfile() {
         let store = SnapshotRunner.sample(profiles: false)
+        defer { TestFiles.remove(store.paths.root) }
         store.systemProxyRemembered = true
         store.settings.tun = true
         #expect(store.coreStartNetworkNotice == nil)

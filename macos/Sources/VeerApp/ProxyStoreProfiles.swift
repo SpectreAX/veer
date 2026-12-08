@@ -160,7 +160,7 @@ extension ProxyStore {
                     guard importingLinks.insert(key).inserted else { return }
                     defer { importingLinks.remove(key) }
                     let response = try await fetchSubscription(url)
-                    let result = try ConfigImporter.normalize(response.text)
+                    let result = try await Self.normalizeOffMain(response.text)
                     // It may have been added another way while this one downloaded.
                     if let existing = existingProfile(for: url) {
                         showingImport = false
@@ -174,7 +174,7 @@ extension ProxyStore {
                     try profileStore.setSubscriptionURL(url, for: profile.id)
                     added(profile)
                 } else {
-                    let result = try ConfigImporter.normalize(input)
+                    let result = try await Self.normalizeOffMain(input)
                     let profile = Profile(name: String(localized: "粘贴的配置"), isSubscription: false, nodeCount: result.nodeCount)
                     try profileStore.save(profile, text: result.text)
                     added(profile)
@@ -184,6 +184,12 @@ extension ProxyStore {
                 importError = message(for: error)
             }
         }
+    }
+
+    /// Reading a subscription takes up to most of a second (10,000 YAML nodes: about 750 ms), so it
+    /// runs off the main actor and the window keeps drawing; only the result comes back.
+    nonisolated static func normalizeOffMain(_ text: String) async throws -> ConfigImporter.Result {
+        try await Task.detached(priority: .userInitiated) { try ConfigImporter.normalize(text) }.value
     }
 
     /// The subscription profile whose link is exactly `url`. Links stay in the secret store;
@@ -302,7 +308,7 @@ extension ProxyStore {
             defer { updatingProfiles.remove(id) }
             do {
                 let response = try await fetchSubscription(url)
-                let result = try ConfigImporter.normalize(response.text)
+                let result = try await Self.normalizeOffMain(response.text)
                 try await save(response, result, into: profile, reimport: reimport, quiet: automatic)
             } catch {
                 guard var failed = profiles.first(where: { $0.id == id }) else { return }

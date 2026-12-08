@@ -67,7 +67,9 @@ struct CoreUpdaterTests {
     }
 
     @Test func installsAndReplacesAndRemoves() async throws {
-        let updater = CoreUpdater(paths: try folder())
+        let paths = try folder()
+        defer { TestFiles.remove(paths.root) }
+        let updater = CoreUpdater(paths: paths)
         #expect(!updater.hasInstalled)
         let first = try package(version: "v1.19.33")
         try await updater.install(release("v1.19.33", first.sha256)) { _ in first.data }
@@ -82,7 +84,9 @@ struct CoreUpdaterTests {
 
     /// Each way a download can be wrong leaves the core that was there, and no working files.
     @Test func aBadDownloadChangesNothing() async throws {
-        let updater = CoreUpdater(paths: try folder())
+        let paths = try folder()
+        defer { TestFiles.remove(paths.root) }
+        let updater = CoreUpdater(paths: paths)
         let good = try package(version: "v1.19.33")
         try await updater.install(release("v1.19.33", good.sha256)) { _ in good.data }
 
@@ -110,6 +114,7 @@ struct CoreUpdaterTests {
 
     @Test func aMissingOrBrokenBinaryHasNoVersion() async throws {
         let paths = try folder()
+        defer { TestFiles.remove(paths.root) }
         #expect(await CoreUpdater.version(of: paths.root.appendingPathComponent("nothing")) == nil)
     }
 }

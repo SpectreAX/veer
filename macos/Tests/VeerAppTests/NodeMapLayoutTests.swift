@@ -14,6 +14,7 @@ struct NodeMapLayoutTests {
     /// space, keeps the map even with no nodes to place.
     @MainActor @Test func onlyASearchThatFindsNothingReplacesTheMap() {
         let store = SnapshotRunner.running(page: .proxies)
+        defer { TestFiles.remove(store.paths.root) }
         #expect(NodeMapView.searchFoundNothing(NodeMapView.regions(in: store, matching: "Relay K9"), query: "Relay K9"))
         #expect(!NodeMapView.searchFoundNothing(NodeMapView.regions(in: store, matching: "香港"), query: "香港"))
         #expect(!NodeMapView.searchFoundNothing([:], query: ""))
@@ -22,6 +23,7 @@ struct NodeMapLayoutTests {
 
     @MainActor @Test func aSingleSearchRegionShowsItsMatchingNodesEvenWhenTheCurrentNodeIsElsewhere() {
         let store = SnapshotRunner.running(page: .proxies)
+        defer { TestFiles.remove(store.paths.root) }
         let regions = NodeMapView.regions(in: store, matching: "香港")
         let current = store.mainGroup?.now.flatMap(store.region(of:))
         #expect(current == "JP")

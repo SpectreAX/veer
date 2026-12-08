@@ -7,6 +7,7 @@ import VeerProxy
 @MainActor struct ArchivedConversationTests {
     @Test func deletingItsProfileArchivesAConversationAndClosesIt() throws {
         let proxy = SnapshotRunner.sample()
+        defer { TestFiles.remove(proxy.paths.root) }
         let agent = AgentStore(proxy: proxy, persist: false)
         let other = try #require(proxy.profiles.first { $0.id != proxy.activeProfileID })
         var session = Session(title: "家里", source: .pasted, text: try proxy.effectiveText(of: other.id))
@@ -33,7 +34,9 @@ import VeerProxy
     }
 
     @Test func aConversationWithNoProfileIsArchived() {
-        let agent = AgentStore(proxy: SnapshotRunner.sample(), persist: false)
+        let proxy = SnapshotRunner.sample()
+        defer { TestFiles.remove(proxy.paths.root) }
+        let agent = AgentStore(proxy: proxy, persist: false)
         #expect(agent.isArchived(Session(title: "旧", source: .pasted, text: "")))
     }
 }

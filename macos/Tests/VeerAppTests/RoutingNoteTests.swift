@@ -18,6 +18,7 @@ import VeerProxy
     /// reported for the profile in use, and the edit that still applies is not.
     @Test func theConflictSceneReportsOnlyTheLostExit() throws {
         let store = SnapshotRunner.routingConflictStore(template: false)
+        defer { TestFiles.remove(store.paths.root) }
         let replay = try #require(store.effective?.replay)
         #expect(replay.conflictCount == 1)
         #expect(store.layer(of: try #require(store.activeProfileID)).edits.count == 2)
@@ -25,6 +26,7 @@ import VeerProxy
 
     @Test func aStoppedProfileReplaysItsSavedEditsAgainstEitherRuleSource() async throws {
         let store = SnapshotRunner.routingConflictStore(template: false)
+        defer { TestFiles.remove(store.paths.root) }
         let profile = try #require(store.activeProfileID)
         let edits = store.layer(of: profile).edits
         let missingExit = try #require(edits.first?.id)

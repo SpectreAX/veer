@@ -9,7 +9,7 @@ import VeerProxy
 
     @Test func managingProfilesLeavesTheFailedOnboardingStepWithoutStartingOrChangingAProfile() throws {
         let store = SnapshotRunner.sample()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         store.onboarding = .start
         store.phase = .failed("invalid config", log: [])
         let active = store.activeProfileID
@@ -24,13 +24,14 @@ import VeerProxy
 
     @Test func managingProfilesWithNoProfileKeepsTheImportOnboarding() {
         let store = SnapshotRunner.sample(profiles: false)
+        defer { TestFiles.remove(store.paths.root) }
         store.manageProfiles()
         #expect(store.onboarding == .addProfile && store.phase == .stopped)
     }
 
     @Test func importingAnEmptySubscriptionDoesNotReplaceTheExistingProfile() throws {
         let store = SnapshotRunner.sample()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let before = store.profiles
         let active = try #require(store.activeProfile)
         let original = try store.profileStore.text(of: active.id)
@@ -44,10 +45,10 @@ import VeerProxy
 
     @Test func aDamagedSavedProfileFailsBeforeWritingARuntimeConfig() async throws {
         let sample = SnapshotRunner.sample()
-        defer { try? FileManager.default.removeItem(at: sample.paths.root) }
+        defer { TestFiles.remove(sample.paths.root) }
         let profile = try #require(sample.activeProfile)
         try sample.profileStore.save(profile, text: Self.invalid)
-        let defaults = UserDefaults(suiteName: "veer-invalid-start-\(UUID().uuidString)")!
+        let defaults = TestFiles.defaults(in: sample.paths.root, "agent")
         let store = ProxyStore(paths: sample.paths, systemProxy: SystemProxy(runner: { _ in
             Issue.record("A rejected profile must never touch system proxy settings")
             return ""
@@ -86,7 +87,7 @@ import VeerProxy
         let response = try #require(String(data: output.fileHandleForReading.availableData, encoding: .utf8))
         let port = response.trimmingCharacters(in: .whitespacesAndNewlines)
         let store = SnapshotRunner.sample()
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let profile = try #require(store.activeProfile)
         let original = try store.profileStore.text(of: profile.id)
         let url = try #require(URL(string: "http://127.0.0.1:\(port)/subscription"))

@@ -41,6 +41,22 @@ public enum ShareLinkParser {
         public var skipped: [String: Int]
     }
 
+    /// The schemes `convert` reads.
+    static let schemes: Set<String> = ["ss", "ssr", "vmess", "vless", "trojan", "hysteria", "hysteria2", "hy2", "tuic",
+                                       "socks", "socks5", "socks5h", "http", "https", "anytls"]
+
+    /// How many lines are links of a scheme `convert` reads, without converting any: at least as many
+    /// as the nodes `parse` makes, so a list too long to import is refused before it is read.
+    static func linkCount(_ text: String) -> Int {
+        var count = 0
+        for raw in text.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard let range = line.range(of: "://") else { continue }
+            if schemes.contains(line[..<range.lowerBound].lowercased()) { count += 1 }
+        }
+        return count
+    }
+
     public static func parse(_ text: String) -> Result {
         var result = Result(proxies: [], skipped: [:])
         for raw in text.components(separatedBy: .newlines) {

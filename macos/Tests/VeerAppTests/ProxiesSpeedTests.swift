@@ -20,7 +20,7 @@ import VeerCore
 
     @Test func aResultReachesItsCellAtTheFlushAndLeavesTheGroupsAlone() async throws {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let cell = store.delayCell(for: Self.tokyo)
         #expect(cell.result == nil, "no result yet: each tile shows its member's own state")
         #expect(store.delayCell(for: Self.tokyo) === cell, "one cell per node, whichever group asks")
@@ -49,7 +49,7 @@ import VeerCore
 
     @Test func resettingPutsCellsBackToWhatTheGroupsSay() async throws {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let cell = store.delayCell(for: Self.tokyo)
         store.record(.testing, for: Self.tokyo, generation: store.generation)
         await waitForFlush { cell.result == .testing }
@@ -66,7 +66,7 @@ import VeerCore
 
     @Test func readingTheGroupsAgainUpdatesAndLetsGoOfCells() throws {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let osaka = "🇯🇵 日本 大阪 02"
         let tokyo = store.delayCell(for: Self.tokyo)
         store.setDelay(.measured(3), for: "Gone 01")
@@ -96,7 +96,7 @@ import VeerCore
 
     @Test func theGridIsOneListOfHeadersAndRows() {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         // 7, 3 and 2 members in 3 columns; the second group collapsed.
         let lines = GridLine.lines(store.groups, collapsed: ["自动选择"], columns: 3)
         func describe(_ line: GridLine) -> String {
@@ -123,7 +123,7 @@ import VeerCore
 
     @Test func aSmallGroupIsListedFlat() throws {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let group = try #require(store.mainGroup)
         let menu = store.nodeMenu(group)
         #expect(menu.regions.isEmpty)
@@ -136,7 +136,7 @@ import VeerCore
 
     @Test func aBigGroupFoldsIntoRegionsWithTheLatestDelays() throws {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         func nodes(_ prefix: String, _ count: Int, delay: Int?) -> [Member] {
             (0..<count).map { Member(name: "\(prefix) \(String(format: "%02d", $0))", delay: delay, isGroup: false) }
         }
@@ -170,7 +170,7 @@ import VeerCore
 
     @Test func theMapsRegionsStandStillWhileResultsComeIn() throws {
         let store = SnapshotRunner.running(page: .proxies)
-        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        defer { TestFiles.remove(store.paths.root) }
         let before = NodeMapView.regions(in: store, matching: "")
         store.record(.measured(5), for: "🇯🇵 日本 大阪 02", generation: store.generation)
         #expect(NodeMapView.regions(in: store, matching: "") == before)

@@ -1,5 +1,29 @@
 # Veer macOS handoff
 
+## Four-goal audit, batch 2: imports off the main thread, faster health check, test hygiene (2026-12-08, Claude)
+
+Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md`. Evidence: `.codex/local/batch2-20261208/`. Benchmarks ran in isolated copies under `~/Library/Caches`, on synthetic data, as medians of 5.
+
+What changed:
+- Link import, paste import and subscription update run `ConfigImporter.normalize` in `Task.detached` and publish on the main actor (`ProxyStore.normalizeOffMain`). `ConfigImporter.links` counts share links first (`ShareLinkParser.linkCount`) and refuses more than 2,500 before parsing. Local file import stays synchronous (follow-up). `ProfileAnalysis.analyze` is not on the import path.
+- `ConfigHealthCheck.run` is split into small functions. `endsTCP` is memoized per exit, and the cover check compares each rule only with the candidates a `CoverIndex` gives (same matcher, domain-suffix chain, keywords, CIDRs). `run(_:exhaustive:)` keeps the all-pairs version for the property test.
+- Test settings live in path-named suites inside each test's temporary folder (`TestFiles.defaults(in:)`), and so does `SnapshotRunner.sample()`'s. A suite named by a bare name comes back in `~/Library/Preferences`: cfprefsd writes it when the process quits, even after it was removed and its file deleted. `TestFiles.remove` flushes before deleting. `AgentStore(persist: false)` no longer writes conversations. The tests that left folders clean up.
+- `theCountFollowsTheWidthDownAndBackUp` costs 0.75 s on its own. Its 8.1 s was waiting for `PanelRevealTests`, whose `RunLoop.main.run` held the main actor through about 6.6 s of spring animations. `pump` now yields every 10 ms. No assertion changed.
+- Page-switch hitch, not changed: Time Profiler shows SwiftUI tearing down the old page and building and laying out the new one in one main-thread transaction, about 62 ms to Requests and 107 ms back to Overview. About 26 ms of the latter is `OverviewCardsLayout`'s first measurement, which is SwiftUI building the cards' view lists. App code is a few percent. Removing it means keeping pages mounted across switches, a structural change; evidence recorded instead.
+
+Checks this session:
+- Main-thread block, 10,000-node YAML import: 738 to 9 ms (the ticker's floor is about 8 ms). Update: 730 to 8 ms. 1,000-node YAML and base64 imports: 82 and 164 to 8 ms.
+- Refusing 10,000 links: 395.6 to 84.5 ms of CPU, now off the main thread.
+- Health check at 1,000 nodes and 600 rules: 689.6 to 52.6 ms; at 5,000 nodes: 864.4 to 230.2 ms.
+- New property `theIndexedCheckFindsWhatComparingEveryPairFinds`: 1,000 generated configs, indexed and all-pairs findings identical. It fails, shrunk to two rules, without keyword candidates or without parent-suffix candidates.
+- Width test 8.06 to 1.61–1.66 s, and the VeerUITests target 8.04–8.06 to 7.11–7.20 s, over 10 runs.
+- Tests: 716 to 722.
+- `verify.sh` passed with 722 tests (41 / 155 / 396 / 130). Leftovers counted before it and 10 s after it (so cfprefsd's write at exit is included): 56,825 `veer*` entries in `$TMPDIR`, `/private/tmp` and `~/Library/Preferences` both times, 0 new. A full run before the fix left 36 folders and 69 plists.
+- NOT VERIFIED: `scripts/snapshots.sh` (no view code changed; `SnapshotRunner.sample()` only moved its settings file); the macOS 14 VM.
+- About 56,500 `veer-*` plists from earlier runs remain in `~/Library/Preferences`, and about 150 `com.yamax.veer.probe.*` plists from earlier probes. Not deleted; waiting for the user. `snapshots.sh` still makes bare-named suites in `SnapshotRunner`'s scene helpers and `AppDelegate.makeAgent`, so each run there still leaves plists.
+
+No UI change. `dist/Veer.app` was not rebuilt. `scripts/snapshots.sh` was not run.
+
 ## Four-goal audit, batch 1: replay order, GEO isolation, escape decoding, property tests (2026-12-08, Claude)
 
 Follows the "Decisions" section of `macos/docs/reviews/four-goal-audit.md`. Evidence: `.codex/local/batch1-20261208/`.

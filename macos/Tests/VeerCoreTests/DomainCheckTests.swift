@@ -16,7 +16,9 @@ struct DomainCheckTests {
 
     @Test func checksDomainsAgainstTheDraft() async throws {
         let doc = try ConfigDocument.parse(SampleConfig.text)
-        let checker = DomainChecker(geo: try Self.geodata(), resolver: nil, index: nil)
+        let geo = try Self.geodata()
+        defer { try? FileManager.default.removeItem(at: geo.directory) }
+        let checker = DomainChecker(geo: geo, resolver: nil, index: nil)
         let result = await checker.check(["www.bilibili.com", "upos-sz-mirrorcos.bilivideo.com"], draft: doc)
         let records = result.records
         #expect(result.geodata)
@@ -77,7 +79,9 @@ struct DomainCheckTests {
 
     @Test func withoutTheAppsSourceVeersGeodataAndMetaCubeXSetsAreUsed() async throws {
         let doc = try ConfigDocument.parse(SampleConfig.text + "\nrule-providers:\n  bili:\n    type: http\n    behavior: domain\n    url: https://github.com/MetaCubeX/meta-rules-dat/raw/meta/geo/geosite/bilibili.mrs\n")
-        let data = await DomainChecker.data(for: doc, geo: try Self.geodata())
+        let geo = try Self.geodata()
+        defer { try? FileManager.default.removeItem(at: geo.directory) }
+        let data = await DomainChecker.data(for: doc, geo: geo)
         #expect(data.ruleSets == ["bili": .geosite("bilibili")] && data.geosite != nil && data.countries == nil)
     }
 
@@ -122,8 +126,10 @@ struct DomainCheckTests {
             #"{"understanding":"视频 CDN 落到 MATCH 走了代理，用 bilibili 规则集直连","schemaVersion":1,"operations":[{"kind":"rule_set","source":"metacubex-geosite","name":"bilibili","targetId":"\#(direct)"}]}"#,
         ])
         let events = Events()
+        let geo = try Self.geodata()
+        defer { try? FileManager.default.removeItem(at: geo.directory) }
         let engine = EditorEngine(ai: AIClient(transport: transport), validator: Pass(), verifier: Verified(),
-                                  checker: DomainChecker(geo: try Self.geodata(), resolver: nil, index: nil))
+                                  checker: DomainChecker(geo: geo, resolver: nil, index: nil))
         let output = try await engine.run(.init(prompt: "哔哩哔哩一些 CDN 走了代理是怎么回事？", draft: doc, regions: [:], useAI: true,
                                                 settings: AISettings(), apiKey: "k")) { events.add($0) }
         guard case .proposal(_, let items, _, _) = output else { Issue.record("expected proposal"); return }

@@ -487,8 +487,8 @@ REQUIREMENTS line 56 says server addresses and subscription links are never sent
 
 ## Decisions (2026-12-08)
 
-The user's answers to this audit, relayed from the session that ran it. Batch 1 is done; the rest
-are recorded here for later batches and are not implemented yet.
+The user's answers to this audit, relayed from the session that ran it. Batches 1 and 2 are done;
+the rest are recorded here for later batches and are not implemented yet.
 
 **Batch 1 (fixed, with failing-first tests):**
 
@@ -528,6 +528,17 @@ are recorded here for later batches and are not implemented yet.
 
 - Keep the 8 slow real-core tests in `verify.sh` by default.
 - In the speed batch, find why `theCountFollowsTheWidthDownAndBackUp` takes 8.1 s.
+
+**Batch 2 (done, 2026-12-08):** see PLAN and the handoff for numbers.
+
+- 3.3 imports: `normalize` runs off the main actor for link import, paste import and update, and
+  more than 2,500 share links are refused before parsing. Local file import is still synchronous.
+- 3.3 health check: memoized `endsTCP` and an index of the rules that could cover each rule, checked
+  against the all-pairs version by a property test.
+- Slow width test: it was waiting for `PanelRevealTests`' run-loop pumps on the shared main actor.
+- Temp leftovers: test settings are path-named suites inside each test's folder.
+- Page-switch hitch: SwiftUI rebuilding the page subtree on every switch. Not changed; it needs pages
+  kept mounted, which is a structural change to `MainView`.
 
 **State machines (step 7).**
 

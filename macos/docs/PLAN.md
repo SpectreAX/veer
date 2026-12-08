@@ -2,6 +2,32 @@
 
 本计划按 [REQUIREMENTS.md](REQUIREMENTS.md) 和 [SPEC.md](SPEC.md) 推进，取代 [PLAN_2026-10-29.md](PLAN_2026-10-29.md) 的第 2 到第 4 阶段。那份文档的第 1 阶段（可用的代理）已经完成并提交。
 
+## 四目标审计第 2 批：导入移出主线程、健康检查提速、测试卫生（2026-12-08，Claude）
+
+依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节。证据在 `.codex/local/batch2-20261208/`。基准都在 `~/Library/Caches` 下的隔离副本里跑，合成数据，取 5 次中位数。
+
+- **导入与更新移出主线程：** 链接导入、粘贴导入和订阅更新里的 `ConfigImporter.normalize` 改在 `Task.detached` 里跑，结果回到主线程发布。分享链接超过 2,500 条时先数链接（`ShareLinkParser.linkCount`），不再解析完 10,000 条才拒绝。本地文件导入仍同步，留作后续。`ProfileAnalysis.analyze` 不在导入路径上。
+- **健康检查：** `ConfigHealthCheck.run` 拆成小函数。`endsTCP` 按出口记忆，覆盖检查只拿索引给出的候选（同类匹配、域名后缀链、关键词、CIDR）比较，不再两两比较全部规则。
+- **测试卫生：** 测试和 `SnapshotRunner.sample()` 的设置改成以路径命名的套件，文件放在各自的临时目录里，随目录删除。按名字命名的套件在进程退出时会被 cfprefsd 写回 `~/Library/Preferences`，删了也会回来。`TestFiles.remove` 删除前先写盘，`AgentStore(persist: false)` 不再写对话，各测试补上清理。
+- **慢测试：** `theCountFollowsTheWidthDownAndBackUp` 本身只要 0.75 s。8.1 s 是在等 `PanelRevealTests` 的 `RunLoop.main.run`，后者一口气占住主线程约 6.6 s 等弹簧动画。`pump` 改为每 10 ms 让出一次主线程，断言不变。
+- **切页卡顿（未改）：** Time Profiler 显示，每次切页都由 SwiftUI 拆掉旧页、建立并布局新页，在主线程一个事务里完成。去 Requests 约 62 ms，回 Overview 约 107 ms，其中约 26 ms 是 `OverviewCardsLayout` 首次测量卡片（在建卡片的视图列表，不是重复计算）。应用代码只占几个百分点。要消除，得让页面切换时保持挂载，这是结构性改动，按要求只记录证据。
+
+| 项目 | 之前 | 之后 |
+| --- | --- | --- |
+| 10,000 节点 YAML 导入，主线程最长阻塞 | 738 ms | 9 ms（计时器下限约 8 ms） |
+| 10,000 节点 YAML 更新 | 730 ms | 8 ms |
+| 1,000 节点 YAML 导入 / base64 链接导入 | 82 / 164 ms | 8 / 8 ms |
+| 10,000 条链接被拒绝（CPU） | 395.6 ms | 84.5 ms，且不在主线程 |
+| 健康检查，1,000 节点 600 规则 | 689.6 ms | 52.6 ms |
+| 健康检查，5,000 节点 | 864.4 ms | 230.2 ms |
+| `theCountFollowsTheWidthDownAndBackUp` | 8.06 s | 1.61–1.66 s（10 次） |
+| VeerUITests 整个目标 | 8.04–8.06 s | 7.11–7.20 s（10 次） |
+| 一次完整测试新增的 `veer-*` 残留 | 36 个目录、69 个 plist | 0（`verify.sh` 前后各 56,825 项，含退出后 10 s） |
+
+`verify.sh` 通过，722 项（41/155/396/130）。未验证：`scripts/snapshots.sh`（无视图改动，`sample()` 只改了设置文件的位置）、macOS 14 虚拟机。`~/Library/Preferences` 里以前留下的约 56,500 个 `veer-*` plist 未删，等用户决定；`snapshots.sh` 的场景辅助函数和 `AppDelegate.makeAgent` 仍用按名字命名的套件，每次截图仍会留下 plist。
+
+新增测试：`theIndexedCheckFindsWhatComparingEveryPairFinds`（1,000 个生成配置，索引版与两两比较版结果完全相同；去掉关键词候选或父后缀候选时都失败，收缩到两条规则）、`ImportLimitTests` 两项、`TestHygieneTests` 三项。测试数 716 → 722。无界面改动，未构建 `dist/Veer.app`。
+
 ## 四目标审计第 1 批：回放顺序、GEO 隔离、转义还原与性质测试（2026-12-08，Claude）
 
 依据 `docs/reviews/four-goal-audit.md` 的“Decisions”一节。证据在 `.codex/local/batch1-20261208/`。

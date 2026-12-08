@@ -22,7 +22,9 @@ struct InstructionLookupTests {
     }
 
     @Test func findsOwnSetsAndNetworks() async throws {
-        let lookup = InstructionLookup(geo: try Self.geodata(), index: nil)
+        let geo = try Self.geodata()
+        defer { try? FileManager.default.removeItem(at: geo.directory) }
+        let lookup = InstructionLookup(geo: geo, index: nil)
         let hints = try #require(await lookup.hints(for: "www.jal.co.jp、blog.pages.dev 和 maps.google.com 走 @香港出口，1.1.1.1 和 192.168.1.5 走美国",
                                                    exitNames: ["香港出口"]))
         #expect(hints.ownSets == ["www.jal.co.jp": "jal", "maps.google.com": "google"])
@@ -90,7 +92,9 @@ struct InstructionLookupTests {
     @Test func aiRequestsCarryTheLookups() async throws {
         let doc = try ConfigDocument.parse(SampleConfig.text)
         let capture = Capture(), events = Events()
-        let engine = EditorEngine(ai: AIClient(transport: capture), lookup: InstructionLookup(geo: try Self.geodata(), index: nil))
+        let geo = try Self.geodata()
+        defer { try? FileManager.default.removeItem(at: geo.directory) }
+        let engine = EditorEngine(ai: AIClient(transport: capture), lookup: InstructionLookup(geo: geo, index: nil))
         let request = EditorEngine.Request(prompt: "www.jal.co.jp 走 @日本出口", draft: doc, regions: [:], useAI: true, settings: AISettings(), apiKey: "k")
         _ = try await engine.run(request) { events.add($0) }
         #expect(events.hints.first?.ownSets == ["www.jal.co.jp": "jal"])

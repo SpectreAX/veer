@@ -60,7 +60,7 @@ struct StartPortConflictTests {
         let profiles = ProfileStore(paths: paths, secrets: FileKeyStore(url: paths.secrets))
         let profile = Profile(name: "Sample", isSubscription: false, nodeCount: 1)
         try profiles.save(profile, text: text)
-        let defaults = UserDefaults(suiteName: "veer-port-conflict-\(UUID().uuidString)")!
+        let defaults = TestFiles.defaults(in: root)
         defaults.set(false, forKey: "showExitIP")
         defaults.set(profile.id.uuidString, forKey: "activeProfile")
         let binary = URL(fileURLWithPath: ProcessInfo.processInfo.environment["VEER_MIHOMO_BIN"]!)
@@ -93,7 +93,7 @@ struct StartPortConflictTests {
     static func stopAndClean(_ store: ProxyStore) async throws {
         store.stop()
         try await waitUntil(10) { !coreRunning(in: store) }
-        try? FileManager.default.removeItem(at: store.paths.root)
+        TestFiles.remove(store.paths.root)
     }
 
     @Test func aTakenControllerPortFailsPromptlyAndTheNextStartRuns() async throws {

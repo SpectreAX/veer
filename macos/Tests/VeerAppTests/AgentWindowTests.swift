@@ -30,6 +30,7 @@ import VeerProxy
 
     @Test func detachingClosingAndDockingFollowTheLifecycle() throws {
         let made = try stores()
+        defer { TestFiles.remove(made.proxy.paths.root) }
         let proxy = made.proxy, agent = made.agent, opened = made.opened
         proxy.agentPresentation = .docked
         agent.detach()
@@ -70,6 +71,7 @@ import VeerProxy
 
     @Test func aWindowOpenedFromTheWindowMenuIsWhereTheAgentIs() throws {
         let made = try stores()
+        defer { TestFiles.remove(made.proxy.paths.root) }
         let proxy = made.proxy, agent = made.agent
         proxy.agentPresentation = .docked
         agent.windowAppeared()
@@ -77,10 +79,9 @@ import VeerProxy
     }
 
     @Test func thePlaceIsSavedForTheNextLaunch() throws {
-        let suite = "veer-agent-window-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let paths = VeerPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent(suite))
+        let paths = VeerPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("veer-agent-window-\(UUID().uuidString)"))
+        let defaults = TestFiles.defaults(in: paths.root)
+        defer { TestFiles.remove(paths.root) }
         let first = ProxyStore(paths: paths, systemProxy: SystemProxy(runner: { _ in "" }), binary: nil, defaults: defaults)
         first.agentPresentation = .detached
         first.agentPresentation = .hidden
@@ -92,6 +93,7 @@ import VeerProxy
 
     @Test func showingTheAgentOnItsOwnPageOpensNoPanel() throws {
         let made = try stores()
+        defer { TestFiles.remove(made.proxy.paths.root) }
         let proxy = made.proxy, agent = made.agent, opened = made.opened
         proxy.agentPresentation = .hidden
         proxy.lastAgentPresentation = .docked
@@ -107,7 +109,9 @@ import VeerProxy
     // MARK: Scroll position
 
     @Test func theScrollSpotGoesOnceToTheSameConversationJustAfterAMove() throws {
-        let agent = try stores().agent
+        let made = try stores()
+        defer { TestFiles.remove(made.proxy.paths.root) }
+        let agent = made.agent
         let session = UUID(), turn = UUID()
         agent.scrollSpot = ScrollSpot(session: session, followsBottom: false, topTurnID: turn)
         agent.detach()
@@ -127,6 +131,7 @@ import VeerProxy
     @Test func movingWhileATurnStreamsSendsItOnceAndKeepsEverything() async throws {
         let transport = GatedTransport()
         let made = try stores(engine: EditorEngine(ai: AIClient(transport: transport)))
+        defer { TestFiles.remove(made.proxy.paths.root) }
         let proxy = made.proxy, agent = made.agent, opened = made.opened
         agent.settings.provider = .ollama
         agent.settings.thinkingLevel = .high
@@ -226,7 +231,7 @@ import VeerProxy
 
     private func stores(engine: EditorEngine? = nil) throws -> Stores {
         let proxy = SnapshotRunner.sample()
-        let defaults = try #require(UserDefaults(suiteName: "veer-agent-window-\(UUID().uuidString)"))
+        let defaults = TestFiles.defaults(in: proxy.paths.root, "agent")
         let agent = AgentStore(proxy: proxy, engine: engine, defaults: defaults, persist: false)
         let opened = Opened()
         proxy.openAgentWindow = { opened.agent += 1 }

@@ -967,7 +967,10 @@ enum SnapshotRunner {
 
     static func sample(profiles: Bool = true, config: String = sampleConfig) -> ProxyStore {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("veer-snapshot-\(UUID().uuidString)")
-        let defaults = UserDefaults(suiteName: "veer-snapshot-\(UUID().uuidString)")!
+        // A suite named by a path keeps its file in the store's folder, so it goes with the folder.
+        // One named by a bare name lives in ~/Library/Preferences, and cfprefsd writes it back there
+        // when the process quits, even after it was removed.
+        let defaults = UserDefaults(suiteName: root.appendingPathComponent("defaults").path)!
         // Scenes that want the Agent panel say so.
         defaults.set(false, forKey: "agentPanel")
         let paths = VeerPaths(root: root)
