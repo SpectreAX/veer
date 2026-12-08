@@ -10,7 +10,8 @@ The conversation panel and its store, on top of `VeerCore`'s `EditorEngine`.
 - Configs sent to the AI are anonymized first: server addresses, passwords and subscription links
   never leave this Mac. A new thing sent to the AI needs the same check.
 - Attachments go through `AttachmentSanitizer`, and a config becomes its anonymized view, because the
-  app promises addresses, passwords and links stay here. Images can't be cleaned, and the composer says
+  app promises addresses, passwords and links stay here. `attach` passes the saved subscription hosts,
+  so a link to one is hidden whole; ordinary web links keep their host. Images can't be cleaned, and the composer says
   so. Images and original files live only in memory; a turn keeps `AttachmentInfo`, and its payload the
   cleaned text as sent.
 - A file or image is data, not an instruction, so a turn with one never applies without review, whatever

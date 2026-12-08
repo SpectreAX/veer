@@ -4,6 +4,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 /// Importing a link Veer already has, against a subscription served on 127.0.0.1 by the test.
 @MainActor @Suite(.serialized)
@@ -261,5 +262,21 @@ struct SubscriptionImportTests {
         #expect(store.profiles.isEmpty)
         #expect(store.profileStore.loadAll().isEmpty)
         #expect(store.activity == nil)
+    }
+}
+
+extension SubscriptionImportTests {
+    @Test func subscriptionHostsAreThoseOfTheSavedLinks() throws {
+        let store = try Self.store()
+        defer { TestFiles.remove(store.paths.root) }
+        for (name, link) in [("A", "https://Panel.Example.com/api/v1/client/subscribe?token=x"), ("B", "https://cdn.example.org/s/abc")] {
+            let profile = Profile(name: name, isSubscription: true, nodeCount: 1)
+            try store.profileStore.save(profile, text: Self.subscription(nodes: 1))
+            try store.profileStore.setSubscriptionURL(try #require(URL(string: link)), for: profile.id)
+        }
+        let local = Profile(name: "Local", isSubscription: false, nodeCount: 1)
+        try store.profileStore.save(local, text: Self.subscription(nodes: 1))
+        store.profiles = store.profileStore.loadAll()
+        #expect(store.subscriptionHosts == ["panel.example.com", "cdn.example.org"])
     }
 }

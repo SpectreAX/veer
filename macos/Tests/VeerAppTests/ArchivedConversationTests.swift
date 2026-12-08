@@ -3,6 +3,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 @MainActor struct ArchivedConversationTests {
     @Test func deletingItsProfileArchivesAConversationAndClosesIt() throws {

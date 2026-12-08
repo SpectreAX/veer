@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerApp
+import VeerTestSupport
 
 @MainActor struct CoreStartNetworkNoticeTests {
     @Test func theNoticeReflectsWhatStartingCanEnable() {

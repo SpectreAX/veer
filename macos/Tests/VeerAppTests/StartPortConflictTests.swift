@@ -4,6 +4,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 /// A start whose ports another program holds, on the real `ProxyStore` with the bundled Mihomo
 /// (`VEER_MIHOMO_BIN`), on this Mac only: one node on 127.0.0.1 that nothing answers, `dns.enable:

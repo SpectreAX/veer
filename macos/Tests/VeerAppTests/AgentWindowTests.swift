@@ -3,6 +3,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 /// The Agent hidden, docked as the panel, or in a window of its own: one store whichever it is, so a
 /// move re-sends, re-requests and re-applies nothing.

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import VeerApp
 import VeerCore
+import VeerTestSupport
 
 /// The route tester opens on a connection's destination, checks the sample profile's rules and
 /// follows the policy to the node its groups have chosen.

@@ -30,7 +30,8 @@ public enum AttachmentReader {
     private static let textExtensions: Set<String> = ["yaml", "yml", "conf", "cfg", "ini", "toml", "list", "log", "md", "markdown",
                                                       "csv", "tsv", "txt", "json", "xml", "html", "htm"]
 
-    public static func read(_ url: URL) throws -> ChatAttachment {
+    /// `subscriptionHosts`: the saved subscription links' hosts, which a file's links must not show.
+    public static func read(_ url: URL, subscriptionHosts: Set<String> = []) throws -> ChatAttachment {
         let name = url.lastPathComponent
         let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey])
         guard values?.isDirectory != true else { throw EditorError(String(localized: "不能附加文件夹：\(name)")) }
@@ -45,19 +46,19 @@ public enum AttachmentReader {
             guard let text = document.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw EditorError(String(localized: "“\(name)”里没有可读的文字，可能是扫描件。可以截图后作为图片发送。"))
             }
-            return .file(named: name, text: text)
+            return .file(named: name, text: text, subscriptionHosts: subscriptionHosts)
         }
         if let type, type.conforms(to: .rtf) || type.conforms(to: .rtfd) || documentTypes.contains(type) {
             guard let document = try? NSAttributedString(url: url, options: [:], documentAttributes: nil) else {
                 throw EditorError(String(localized: "无法读取“\(name)”。"))
             }
-            return .file(named: name, text: document.string)
+            return .file(named: name, text: document.string, subscriptionHosts: subscriptionHosts)
         }
         // By extension as well: .conf and .list have no type of their own.
         guard type?.conforms(to: .text) == true || textExtensions.contains(url.pathExtension.lowercased()) else {
             throw EditorError(String(localized: "不支持“\(name)”。可以发送图片、文本、PDF、RTF 和 Word 文档。"))
         }
-        return .file(named: name, text: try text(from: try Data(contentsOf: url), name: name))
+        return .file(named: name, text: try text(from: try Data(contentsOf: url), name: name), subscriptionHosts: subscriptionHosts)
     }
 
     static func text(from data: Data, name: String) throws -> String {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// A list of more than 2,500 share links is refused, before its links are read.
 struct ImportLimitTests {

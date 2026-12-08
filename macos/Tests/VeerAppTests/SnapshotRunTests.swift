@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import VeerApp
 import VeerProxy
+import VeerTestSupport
 
 struct SnapshotRunTests {
     @Test func quittingASnapshotRunLeavesRealDataAlone() {

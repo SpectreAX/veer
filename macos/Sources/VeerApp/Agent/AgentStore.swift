@@ -267,12 +267,13 @@ final class AgentStore {
         guard canAttach else { return }
         attachmentProblem = nil
         loadingAttachments += urls.count
+        let hosts = proxy.subscriptionHosts
         Task { [weak self] in
             var problems: [String] = []
             for url in urls {
                 let accessed = url.startAccessingSecurityScopedResource()
                 defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-                let result = await Task.detached { Result { try AttachmentReader.read(url) } }.value
+                let result = await Task.detached { Result { try AttachmentReader.read(url, subscriptionHosts: hosts) } }.value
                 self?.loadingAttachments -= 1
                 if let problem = self?.add(result) { problems.append(problem) }
             }

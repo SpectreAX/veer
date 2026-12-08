@@ -3,6 +3,7 @@ import Observation
 import Testing
 @testable import VeerApp
 import VeerCore
+import VeerTestSupport
 
 /// Delays reach the one cell of each node that changed, a few times a second, and the groups only
 /// when a run ends; the node menus are made from what is true when they open.

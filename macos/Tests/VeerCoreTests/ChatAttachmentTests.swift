@@ -269,3 +269,70 @@ struct ImageRequestTests {
         #expect(EditorEngine.payload(for: request).system?.contains("# 附件") == false)
     }
 }
+
+/// Which web links keep their host. A question about a site needs it; a proxy login or a subscription
+/// link is a secret as a whole, host included.
+struct AttachmentLinkPolicyTests {
+    @Test(arguments: [
+        "https://user:hunter2@proxy.secret.invalid:8080",
+        "http://user@proxy.secret.invalid/",
+        "https://panel.secret.invalid/api/v1/client/subscribe?token=hunter2",
+        "https://panel.secret.invalid/sub?target=clash&url=x",
+        "https://panel.secret.invalid/sub/",
+        "https://panel.secret.invalid/link/abcdefgh?clash=1",
+        "https://panel.secret.invalid/getSubscription",
+        "https://panel.secret.invalid/s/abc?token=hunter2",
+        "https://panel.secret.invalid/path?access_token=hunter2",
+    ])
+    func secretLinksAreHiddenWhole(link: String) {
+        let cleaned = AttachmentSanitizer.clean("see \(link) now")
+        #expect(cleaned.text == "see [已隐藏] now")
+        #expect(cleaned.redacted)
+    }
+
+    @Test(arguments: [
+        ("https://www.example.com/docs/page", "https://www.example.com/docs/page"),
+        ("https://github.com/MetaCubeX/mihomo/issues/12", "https://github.com/MetaCubeX/mihomo/issues/12"),
+        ("https://www.subway.com/menu/subs-and-wraps", "https://www.subway.com/menu/subs-and-wraps"),
+        ("https://news.example.org/a?id=3", "https://news.example.org/a?[已隐藏]"),
+    ])
+    func ordinaryLinksKeepTheirHost(link: String, sent: String) {
+        #expect(AttachmentSanitizer.clean("open \(link) please").text == "open \(sent) please")
+    }
+}
+
+extension AttachmentLinkPolicyTests {
+    @Test func linksToASavedSubscriptionsHostAreHiddenWhole() {
+        let hosts: Set = ["Airport.Secret.Invalid."]
+        let text = "a https://airport.secret.invalid/user/page b https://cdn.airport.secret.invalid/x c https://secret.invalid/x d"
+        #expect(AttachmentSanitizer.clean(text, subscriptionHosts: hosts).text == "a [已隐藏] b [已隐藏] c https://secret.invalid/x d")
+        #expect(AttachmentSanitizer.clean(text).text == text, "without the saved hosts they are ordinary links")
+    }
+
+    @Test func punctuationAfterALinkStays() {
+        #expect(AttachmentSanitizer.clean("(see https://u:p@proxy.secret.invalid:8080), then").text == "(see [已隐藏]), then")
+        #expect(AttachmentSanitizer.clean("打开 https://panel.secret.invalid/sub。").text == "打开 [已隐藏]。")
+    }
+
+    @Test func aReadFileUsesTheSavedHosts() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("veer-attach-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("notes.txt")
+        try Data("slow: https://airport.secret.invalid/page".utf8).write(to: file)
+        let attachment = try AttachmentReader.read(file, subscriptionHosts: ["airport.secret.invalid"])
+        #expect(attachment.text == "slow: [已隐藏]")
+        #expect(attachment.info.redacted)
+    }
+}
+
+extension AttachmentLinkPolicyTests {
+    /// Chinese glued to a link leaves no word boundary; such links were sent whole before.
+    @Test func linksGluedToChineseAreStillFound() {
+        #expect(AttachmentSanitizer.clean("节点ss://hunter2@proxy.secret.invalid:8388#东京").text == "节点[已隐藏]")
+        #expect(AttachmentSanitizer.clean("订阅https://u:hunter2@proxy.secret.invalid打不开").text == "订阅[已隐藏]打不开")
+        #expect(AttachmentSanitizer.clean("看https://www.example.com/docs的说明").text == "看https://www.example.com/docs的说明")
+        #expect(AttachmentSanitizer.clean("trojan://hunter2@proxy.secret.invalid:443#a节点https://www.example.com/docs").text
+            == "[已隐藏]https://www.example.com/docs")
+    }
+}

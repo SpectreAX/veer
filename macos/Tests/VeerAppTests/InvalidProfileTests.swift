@@ -3,6 +3,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 @MainActor struct InvalidProfileTests {
     static let invalid = "proxy-groups:\n  - {name: Auto, type: url-test, proxies: []}\n"

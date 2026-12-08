@@ -4,6 +4,7 @@ import Testing
 @testable import VeerApp
 import VeerCore
 import VeerProxy
+import VeerTestSupport
 
 @MainActor struct AgentAttachmentTests {
     @Test func returnDoesNotSendWhileAttachmentsAreLoading() {

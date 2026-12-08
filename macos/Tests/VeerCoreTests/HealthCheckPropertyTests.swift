@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import VeerCore
+import VeerTestSupport
 
 /// The health check compares each rule only with the earlier rules an index says could cover it, and
 /// walks each exit's groups once. It must find exactly what comparing every pair finds.

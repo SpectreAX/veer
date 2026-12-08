@@ -199,6 +199,12 @@ extension ProxyStore {
         return profiles.first { $0.isSubscription && profileStore.subscriptionURL(of: $0.id)?.absoluteString == link }
     }
 
+    /// The hosts of the saved subscription links. An attached file's link to one is hidden whole, since
+    /// the host alone names the provider. Read on this Mac only.
+    var subscriptionHosts: Set<String> {
+        Set(profiles.filter(\.isSubscription).compactMap { profileStore.subscriptionURL(of: $0.id)?.host()?.lowercased() })
+    }
+
     /// Subscription profiles that share a link, oldest group first, each with more than one.
     func duplicateProfiles() -> [[Profile]] {
         var byLink: [String: [Profile]] = [:], order: [String] = []
