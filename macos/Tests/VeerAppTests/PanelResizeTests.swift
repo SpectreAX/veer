@@ -85,6 +85,51 @@ import VeerUI
         #expect(capped.lowerBound == capped.upperBound)
     }
 
+    /// The sidebar opening beside the open Agent panel, with the page starting exactly on the 460 pt
+    /// breakpoint: the cards go from stacked rows to stacked pairs through the blend, frame by frame,
+    /// and end in the arrangement they have at rest, with no switch at either end.
+    @Test func aSidebarMotionStartingOnTheBreakpointBlendsTheCardsAllTheWay() throws {
+        let narrowing = AgentPanelColumn.narrowing(saved: 380, window: 860, sidebar: 200)
+        let motion = try #require(SidebarMotion.motion(animating: true, hiding: false, width: 200, request: 1, panelNarrowing: narrowing))
+        let start = OverviewArrangement.stackPairsBelow, end = start + motion.widthChange
+        let ends = OverviewView.motionWidths(pageWidth: start, motion: motion)
+        #expect(ends == (end - 2 * Spacing.xl)...(start - 2 * Spacing.xl))
+        #expect(OverviewCardsLayout.arrangement(width: ends.upperBound) == .stackedRows)
+        #expect(OverviewCardsLayout.arrangement(width: ends.lowerBound) == .stackedPairs)
+
+        let probes = (0..<3).map { _ in NSView() }
+        func frames(width: CGFloat, motionWidths: ClosedRange<CGFloat>?) throws -> [CGRect] {
+            let host = NSHostingView(rootView: OverviewCardsLayout(hasTraffic: true, motionWidths: motionWidths) {
+                ForEach(probes.indices, id: \.self) { FrameProbe(view: probes[$0]) }
+            }.frame(width: width))
+            host.setFrameSize(host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            return try probes.map { view in
+                _ = try #require(view.superview)
+                return host.convert(view.bounds, from: view)
+            }
+        }
+        func rows(_ frames: [CGRect]) -> Int { Set(frames.map { Int($0.midY.rounded()) }).count }
+        // Each end of the motion is the arrangement at rest there, so nothing moves when it stops.
+        #expect(try frames(width: ends.upperBound, motionWidths: ends) == frames(width: ends.upperBound, motionWidths: nil))
+        #expect(try frames(width: ends.lowerBound, motionWidths: ends) == frames(width: ends.lowerBound, motionWidths: nil))
+        #expect(try rows(frames(width: ends.upperBound, motionWidths: nil)) == 2)
+        #expect(try rows(frames(width: ends.lowerBound, motionWidths: nil)) == 3)
+        // On the way, in steps of a frame of the motion or less, every card moves a little at a time.
+        var previous: [CGRect]?
+        for step in 0...92 {
+            let width = ends.upperBound - (ends.upperBound - ends.lowerBound) * CGFloat(step) / 92
+            let now = try frames(width: width, motionWidths: ends)
+            if let previous {
+                for (card, before) in zip(now, previous) {
+                    #expect(abs(card.minX - before.minX) < 8 && abs(card.width - before.width) < 8 && abs(card.minY - before.minY) < 8,
+                            "at \(width): \(before) to \(card)")
+                }
+            }
+            previous = now
+        }
+    }
+
     /// Between any two arrangements, at every width on the way: the ends are the arrangements
     /// themselves, no two cards overlap, and every card moves and resizes continuously.
     @Test func overviewCardsGoFromOneArrangementToAnotherWithoutJumpsOrOverlap() {
