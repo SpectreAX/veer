@@ -75,6 +75,8 @@ struct PageClip: Shape {
 /// the page took the sidebar's motion for a resize at rest, and crossing a breakpoint swapped the
 /// whole arrangement between two frames (Overview at 860 pt: three columns to stacked rows).
 /// A motion of the sidebar wins over one of the panel; the two together are not distinguished.
+/// With the Agent panel open the panel shares the change: a small window narrows it beside the
+/// sidebar (`AgentPanelColumn.fittedWidth`), so the page changes by the sidebar's width less that.
 struct SidebarMotion: ViewModifier {
     @Environment(\.panelMotion) private var outer
     let motion: PanelMotion?
@@ -82,15 +84,20 @@ struct SidebarMotion: ViewModifier {
     /// The page's width change from the sidebar's motion under way, set when it is asked for and
     /// so before the divider moves; nil at rest. A reversal is a new motion (a new id) between the
     /// same two ends, which the layouts keep.
-    static func motion(of animator: SidebarAnimator) -> PanelMotion? {
-        motion(animating: animator.isAnimating, hiding: animator.isHidden, width: animator.width, request: animator.request)
+    /// `panelNarrowing`: how much narrower the open panel is beside the sidebar than without it.
+    static func motion(of animator: SidebarAnimator, panelNarrowing: CGFloat = 0) -> PanelMotion? {
+        motion(animating: animator.isAnimating, hiding: animator.isHidden, width: animator.width, request: animator.request,
+               panelNarrowing: panelNarrowing)
     }
 
-    /// `hiding`: the sidebar is on its way out, so the page widens by its `width`.
-    nonisolated static func motion(animating: Bool, hiding: Bool, width: CGFloat, request: Int) -> PanelMotion? {
+    /// `hiding`: the sidebar is on its way out, so the page widens by its `width`, less what the
+    /// panel widens by as it gets that room back.
+    nonisolated static func motion(animating: Bool, hiding: Bool, width: CGFloat, request: Int,
+                                   panelNarrowing: CGFloat = 0) -> PanelMotion? {
         guard animating else { return nil }
+        let change = width - panelNarrowing
         // Negative ids, so one never equals the panel's.
-        return PanelMotion(id: -request, widthChange: hiding ? width : -width)
+        return PanelMotion(id: -request, widthChange: hiding ? change : -change)
     }
 
     func body(content: Content) -> some View {

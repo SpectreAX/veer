@@ -187,8 +187,17 @@ struct MainView: View {
 
     private var panelShown: Bool { store.agentPanel && store.page != .agent }
 
-    /// What the page and the Agent panel share, beside the sidebar.
-    private var panelRoom: CGFloat { windowWidth - (sidebarHidden ? 0 : sidebarAnimator.width) }
+    /// What the page and the Agent panel share, beside the sidebar. It follows the divider frame by
+    /// frame: taken from where the sidebar is going, it changed the panel's width in the motion's
+    /// first frame, and the page and panel jumped before the sidebar moved.
+    private var panelRoom: CGFloat { windowWidth - sidebarAnimator.liveWidth }
+
+    /// The sidebar's motion as the page sees it, the open panel's share included.
+    private var sidebarMotion: PanelMotion? {
+        let narrowing = panelShown ? AgentPanelColumn.narrowing(saved: store.agentPanelWidth, window: windowWidth,
+                                                                sidebar: sidebarAnimator.width) : 0
+        return SidebarMotion.motion(of: sidebarAnimator, panelNarrowing: narrowing)
+    }
 
     /// Full screen has no toolbar to start the columns below the row (see `EmptyWindowToolbar`). For
     /// each column: a split view passes no safe area from outside it on to them.
@@ -315,7 +324,6 @@ struct MainView: View {
                 .overlay(alignment: .top) { dragRow }
                 .toolbar(removing: .sidebarToggle)
                 }
-                .background(SidebarAnimationHost(sidebarAnimator))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sidebarAnimator.rememberWidth($0) }
                 .navigationSplitViewColumnWidth(min: sidebarAnimator.minimumWidth,
                                                 ideal: sidebarAnimator.isAnimating ? sidebarAnimator.maximumWidth : sidebarAnimator.width,
@@ -323,8 +331,10 @@ struct MainView: View {
             } detail: {
                 SplitDetailViewport(splitWidth: split.size.width, coordinateSpace: splitCoordinateSpace) {
                     pageContent.modifier(TopRowBar(height: Self.topRowHeight))
-                        .modifier(SidebarMotion(motion: SidebarMotion.motion(of: sidebarAnimator)))
+                        .modifier(SidebarMotion(motion: sidebarMotion))
                 }
+                // In the column that stays when the sidebar collapses (see `SidebarAnimationHost`).
+                .background(SidebarAnimationHost(sidebarAnimator))
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 // The toolbar has no band. Before macOS 26 nothing may scroll under the title and
                 // window buttons; from macOS 26 the system softens what does (`TopRowBar`), which

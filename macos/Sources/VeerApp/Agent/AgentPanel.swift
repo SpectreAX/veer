@@ -147,6 +147,12 @@ struct AgentPanelColumn: View {
         return min(resting, max(widths.lowerBound, room - minimumPageWidth - chrome))
     }
 
+    /// How much narrower the whole column is beside a sidebar `sidebar` wide than with none, in a
+    /// window `window` wide: what showing the sidebar takes from the panel rather than the page.
+    nonisolated static func narrowing(saved: Double, window: CGFloat, sidebar: CGFloat) -> CGFloat {
+        fittedWidth(saved: saved, room: window) - fittedWidth(saved: saved, room: window - sidebar)
+    }
+
     /// The whole column: the container's width and the margin on either side, so the layout that
     /// moves the panel and narrows the page accounts for both from the first frame.
     static func width(_ store: ProxyStore, room: CGFloat) -> CGFloat {

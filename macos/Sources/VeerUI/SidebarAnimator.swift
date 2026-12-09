@@ -29,6 +29,14 @@ import SwiftUI
         nativeHidden = isHidden
     }
 
+    /// The sidebar's width on screen: where the divider is while it moves, its resting width
+    /// otherwise. What sits beside the sidebar follows this, frame by frame, rather than `isHidden`,
+    /// which changes when the motion is asked for, before the divider has moved.
+    public var liveWidth: CGFloat { isAnimating ? currentWidth : (isHidden ? 0 : width) }
+
+    /// Whether it drives a native split view item; without one, a toggle only changes the binding.
+    var isConnected: Bool { item != nil }
+
     public var minimumWidth: CGFloat { isAnimating ? 0 : 180 }
     public var maximumWidth: CGFloat { isAnimating ? currentWidth : 260 }
 
@@ -172,7 +180,9 @@ nonisolated private final class DividerAnimation: NSAnimation, NSAnimationDelega
     }
 }
 
-/// Attach inside the sidebar, so only that window and split controller are configured.
+/// Attach to the detail column, so only that window and split controller are configured. Not to
+/// the sidebar: a collapsed sidebar's content can be taken down, which disconnected the animator,
+/// and the next show then skipped the animation and the motion the page and panel are told of.
 public struct SidebarAnimationHost: NSViewRepresentable {
     let animator: SidebarAnimator
     let request: Int

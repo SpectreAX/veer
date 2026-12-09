@@ -52,4 +52,30 @@ struct SplitDetailLayoutTests {
         let ends = OverviewView.motionWidths(pageWidth: 860, motion: motion)
         #expect(ends.lowerBound < OverviewArrangement.stackBelow - 2 * 24 && ends.upperBound > OverviewArrangement.stackBelow - 2 * 24)
     }
+
+    /// An 860 pt window with the Agent panel open: the panel gives up part of the sidebar's room, so
+    /// the page changes by less than the sidebar's width, and the page is told the change it gets.
+    @Test func theSidebarsMotionBesideTheOpenPanelIsThePagesRealChange() throws {
+        func page(sidebar: CGFloat) -> CGFloat {
+            860 - sidebar - (AgentPanelColumn.fittedWidth(saved: 380, room: 860 - sidebar) + AgentPanelColumn.chrome)
+        }
+        for sidebar in [200.0, 260] {
+            let narrowing = AgentPanelColumn.narrowing(saved: 380, window: 860, sidebar: sidebar)
+            let show = try #require(SidebarMotion.motion(animating: true, hiding: false, width: sidebar, request: 5, panelNarrowing: narrowing))
+            let hide = try #require(SidebarMotion.motion(animating: true, hiding: true, width: sidebar, request: 6, panelNarrowing: narrowing))
+            #expect(show.widthChange == page(sidebar: sidebar) - page(sidebar: 0))
+            #expect(hide.widthChange == page(sidebar: 0) - page(sidebar: sidebar))
+            // The Overview's cards then span exactly the page's two ends, so they finish where they rest.
+            #expect(OverviewView.motionWidths(pageWidth: page(sidebar: 0), motion: show)
+                == (page(sidebar: sidebar) - 48)...(page(sidebar: 0) - 48))
+            #expect(OverviewView.motionWidths(pageWidth: page(sidebar: sidebar), motion: hide)
+                == (page(sidebar: sidebar) - 48)...(page(sidebar: 0) - 48))
+        }
+        // 860 - 200 leaves the panel 16 pt narrower; beside the widest sidebar, 60 pt.
+        #expect(AgentPanelColumn.narrowing(saved: 380, window: 860, sidebar: 200) == 16)
+        #expect(AgentPanelColumn.narrowing(saved: 380, window: 860, sidebar: 260) == 60)
+        #expect(SidebarMotion.motion(animating: true, hiding: false, width: 200, request: 5, panelNarrowing: 16)?.widthChange == -184)
+        // A wide window narrows nothing: the page takes the sidebar's whole width.
+        #expect(AgentPanelColumn.narrowing(saved: 380, window: 1300, sidebar: 260) == 0)
+    }
 }
